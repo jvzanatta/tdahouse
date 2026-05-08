@@ -1,0 +1,133 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Chore, Weekday } from './chore.entity';
+import { ChoreCompletion } from '../completions/chore-completion.entity';
+import { SortPreference } from '../users/user.entity';
+import type {
+  CreateChoreDto,
+  UpdateChoreDto,
+  ChoreWithCompletion,
+} from '@shared/chore';
+
+const WEEKDAY_MAP: Record<number, Weekday> = {
+  0: Weekday.SUNDAY,
+  1: Weekday.MONDAY,
+  2: Weekday.TUESDAY,
+  3: Weekday.WEDNESDAY,
+  4: Weekday.THURSDAY,
+  5: Weekday.FRIDAY,
+  6: Weekday.SATURDAY,
+};
+
+function dateToWeekday(dateStr: string): Weekday {
+  const d = new Date(dateStr + 'T00:00:00');
+  return WEEKDAY_MAP[d.getDay()];
+}
+
+function validateName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) throw new BadRequestException('Chore name cannot be empty');
+  if (trimmed.length > 100)
+    throw new BadRequestException('Chore name cannot exceed 100 characters');
+  return trimmed;
+}
+
+function validateDays(days: string[]): Weekday[] {
+  if (!days || days.length === 0)
+    throw new BadRequestException('At least one recurring day is required');
+  const valid = Object.values(Weekday) as string[];
+  for (const d of days) {
+    if (!valid.includes(d))
+      throw new BadRequestException(`Invalid weekday: ${d}`);
+  }
+  return [...new Set(days)] as Weekday[];
+}
+
+@Injectable()
+export class ChoresService {
+  constructor(
+    @InjectRepository(Chore)
+    private readonly choresRepo: Repository<Chore>,
+    @InjectRepository(ChoreCompletion)
+    private readonly completionsRepo: Repository<ChoreCompletion>,
+  ) {}
+
+  async findForDate(
+    userId: string,
+    dateStr: string,
+    sortPreference: SortPreference,
+  ): Promise<ChoreWithCompletion[]> {
+    const weekday = dateToWeekday(dateStr);
+
+    const chores = await this.choresRepo
+      .createQueryBuilder('chore')
+      .where('chore.userId = :userId', { userId })
+      .andWhere(':weekday = ANY(chore.recurringDays)', { weekday })
+      .orderBy(
+        sortPreference === SortPreference.ALPHABETICAL
+          ? 'chore.name'
+          : 'chore.createdAt',
+        'ASC',
+      )
+      .getMany();
+
+    if (chores.length === 0) return [];
+
+    const choreIds = chores.map((c) => c.id);
+    const completions = await this.completionsRepo
+      .createQueryBuilder('cc')
+      .where('cc.choreId IN (:...choreIds)', { choreIds })
+      .andWhere('cc.date = :date', { date: dateStr })
+      .getMany();
+
+    const completionMap = new Map(
+      completions.map((c) => [c.choreId, c.completed]),
+    );
+
+    return chores.map((chore) => ({
+      id: chore.id,
+      userId: chore.userId,
+      name: chore.name,
+      recurringDays: chore.recurringDays,
+      createdAt: chore.createdAt.toISOString(),
+      completedOnDate: completionMap.get(chore.id) ?? false,
+    }));
+  }
+
+  async create(userId: string, dto: CreateChoreDto): Promise<Chore> {
+    const name = validateName(dto.name);
+    const recurringDays = validateDays(dto.recurringDays);
+    const chore = this.choresRepo.create({ userId, name, recurringDays });
+    return this.choresRepo.save(chore);
+  }
+
+  async update(
+    userId: string,
+    choreId: string,
+    dto: UpdateChoreDto,
+  ): Promise<Chore> {
+    const chore = await this.findOwned(userId, choreId);
+    if (dto.name !== undefined) chore.name = validateName(dto.name);
+    if (dto.recurringDays !== undefined)
+      chore.recurringDays = validateDays(dto.recurringDays);
+    return this.choresRepo.save(chore);
+  }
+
+  async remove(userId: string, choreId: string): Promise<void> {
+    const chore = await this.findOwned(userId, choreId);
+    await this.choresRepo.remove(chore);
+  }
+
+  private async findOwned(userId: string, choreId: string): Promise<Chore> {
+    const chore = await this.choresRepo.findOne({ where: { id: choreId } });
+    if (!chore) throw new NotFoundException('Chore not found');
+    if (chore.userId !== userId) throw new ForbiddenException();
+    return chore;
+  }
+}

@@ -1,0 +1,216 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { ChoresService } from './chores.service';
+import { Chore, Weekday } from './chore.entity';
+import { ChoreCompletion } from '../completions/chore-completion.entity';
+import { SortPreference } from '../users/user.entity';
+
+const userId = 'user-1';
+const choreId = 'chore-1';
+
+const makeChore = (overrides: Partial<Chore> = {}): Chore => ({
+  id: choreId,
+  userId,
+  name: 'Laundry',
+  recurringDays: [Weekday.MONDAY, Weekday.THURSDAY],
+  createdAt: new Date('2026-01-01'),
+  updatedAt: new Date(),
+  user: {} as never,
+  completions: [],
+  ...overrides,
+});
+
+describe('ChoresService', () => {
+  let service: ChoresService;
+
+  const choresRepo = {
+    createQueryBuilder: jest.fn(),
+    findOne: jest.fn(),
+    create: jest.fn(),
+    save: jest.fn(),
+    remove: jest.fn(),
+  };
+  const completionsRepo = {
+    createQueryBuilder: jest.fn(),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ChoresService,
+        { provide: getRepositoryToken(Chore), useValue: choresRepo },
+        {
+          provide: getRepositoryToken(ChoreCompletion),
+          useValue: completionsRepo,
+        },
+      ],
+    }).compile();
+    service = module.get<ChoresService>(ChoresService);
+  });
+
+  describe('findForDate', () => {
+    const buildQb = (results: Chore[]) => ({
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue(results),
+    });
+    const buildCompQb = (results: ChoreCompletion[]) => ({
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue(results),
+    });
+
+    it('returns only chores matching the given weekday', async () => {
+      choresRepo.createQueryBuilder.mockReturnValue(buildQb([makeChore()]));
+      completionsRepo.createQueryBuilder.mockReturnValue(buildCompQb([]));
+      const result = await service.findForDate(
+        userId,
+        '2026-05-04',
+        SortPreference.CREATION_ORDER,
+      ); // Monday
+      expect(result).toHaveLength(1);
+      expect(result[0].name).toBe('Laundry');
+    });
+
+    it('returns empty array when no chores match', async () => {
+      choresRepo.createQueryBuilder.mockReturnValue(buildQb([]));
+      const result = await service.findForDate(
+        userId,
+        '2026-05-04',
+        SortPreference.CREATION_ORDER,
+      );
+      expect(result).toEqual([]);
+    });
+
+    it('returns completedOnDate: true when a completion exists', async () => {
+      const chore = makeChore();
+      const completion = {
+        choreId,
+        date: '2026-05-04',
+        completed: true,
+      } as ChoreCompletion;
+      choresRepo.createQueryBuilder.mockReturnValue(buildQb([chore]));
+      completionsRepo.createQueryBuilder.mockReturnValue(
+        buildCompQb([completion]),
+      );
+      const result = await service.findForDate(
+        userId,
+        '2026-05-04',
+        SortPreference.CREATION_ORDER,
+      );
+      expect(result[0].completedOnDate).toBe(true);
+    });
+
+    it('returns completedOnDate: false when no completion record exists', async () => {
+      choresRepo.createQueryBuilder.mockReturnValue(buildQb([makeChore()]));
+      completionsRepo.createQueryBuilder.mockReturnValue(buildCompQb([]));
+      const result = await service.findForDate(
+        userId,
+        '2026-05-04',
+        SortPreference.CREATION_ORDER,
+      );
+      expect(result[0].completedOnDate).toBe(false);
+    });
+  });
+
+  describe('create', () => {
+    it('creates and returns chore for valid input', async () => {
+      const chore = makeChore();
+      choresRepo.create.mockReturnValue(chore);
+      choresRepo.save.mockResolvedValue(chore);
+      const result = await service.create(userId, {
+        name: 'Laundry',
+        recurringDays: ['MONDAY', 'THURSDAY'],
+      });
+      expect(result.name).toBe('Laundry');
+    });
+
+    it('throws BadRequestException for empty name', async () => {
+      await expect(
+        service.create(userId, { name: '   ', recurringDays: ['MONDAY'] }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws BadRequestException when no days provided', async () => {
+      await expect(
+        service.create(userId, { name: 'Dishes', recurringDays: [] }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('strips duplicate days', async () => {
+      choresRepo.create.mockImplementation((data: Partial<Chore>) => ({
+        ...makeChore(),
+        ...data,
+      }));
+      choresRepo.save.mockImplementation((c: Chore) => Promise.resolve(c));
+      const result = await service.create(userId, {
+        name: 'Test',
+        recurringDays: ['MONDAY', 'MONDAY', 'FRIDAY'],
+      });
+      expect(result.recurringDays).toHaveLength(2);
+    });
+  });
+
+  describe('update', () => {
+    it('applies name change', async () => {
+      const chore = makeChore();
+      choresRepo.findOne.mockResolvedValue(chore);
+      choresRepo.save.mockImplementation((c: Chore) => Promise.resolve(c));
+      const result = await service.update(userId, choreId, {
+        name: 'Laundry (delicates)',
+      });
+      expect(result.name).toBe('Laundry (delicates)');
+    });
+
+    it('throws ForbiddenException for wrong user', async () => {
+      choresRepo.findOne.mockResolvedValue(makeChore({ userId: 'other-user' }));
+      await expect(
+        service.update(userId, choreId, { name: 'x' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws BadRequestException on empty name', async () => {
+      choresRepo.findOne.mockResolvedValue(makeChore());
+      await expect(
+        service.update(userId, choreId, { name: '' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws BadRequestException on empty days array', async () => {
+      choresRepo.findOne.mockResolvedValue(makeChore());
+      await expect(
+        service.update(userId, choreId, { recurringDays: [] }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('remove', () => {
+    it('removes the chore for authorized user', async () => {
+      choresRepo.findOne.mockResolvedValue(makeChore());
+      choresRepo.remove.mockResolvedValue(undefined);
+      await expect(service.remove(userId, choreId)).resolves.toBeUndefined();
+      expect(choresRepo.remove).toHaveBeenCalled();
+    });
+
+    it('throws ForbiddenException for wrong user', async () => {
+      choresRepo.findOne.mockResolvedValue(makeChore({ userId: 'other' }));
+      await expect(service.remove(userId, choreId)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('throws NotFoundException when chore does not exist', async () => {
+      choresRepo.findOne.mockResolvedValue(null);
+      await expect(service.remove(userId, choreId)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+});
