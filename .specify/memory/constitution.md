@@ -1,50 +1,157 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+## Sync Impact Report
+
+Version change: (template — no prior version) → 1.0.0
+Modified principles: N/A (initial ratification from template)
+Added sections:
+  - Core Principles (5 principles: Clean Code, TypeScript Strict Mode,
+    Architecture Separation, Testing Discipline, Simplicity)
+  - Technology Stack
+  - Development Workflow
+  - Governance
+Removed sections: N/A
+Templates requiring updates:
+  - ✅ .specify/templates/plan-template.md — Constitution Check gates reference
+    "[Gates determined based on constitution file]"; no edits required; gates will
+    be derived from this document at planning time.
+  - ✅ .specify/templates/spec-template.md — Requirement format compatible with
+    new principles; no edits required.
+  - ✅ .specify/templates/tasks-template.md — Task categorization compatible;
+    no edits required.
+  - ✅ .specify/templates/commands/ — Directory does not exist; skip.
+  - ✅ README.md — File does not exist in project root; skip.
+Follow-up TODOs:
+  - TODO(PACKAGE_MANAGER): Confirm preferred package manager (npm / yarn / pnpm)
+    before first feature spec is created.
+-->
+
+# tdahouse Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Clean Code
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+All code MUST follow clean code principles:
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+- Names for variables, functions, classes, and modules MUST be meaningful and
+  self-documenting; cryptic abbreviations are PROHIBITED.
+- Functions MUST do one thing and one thing only; no hidden side effects beyond
+  their stated purpose.
+- Files MUST NOT exceed 300 lines; extract to smaller modules when approaching
+  the limit.
+- Dead code and commented-out blocks are PROHIBITED; version control is the
+  history.
+- Every exported function, class, or module MUST have a single, stated
+  responsibility.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+**Rationale**: Readable code reduces onboarding time, defect density, and
+cognitive load across the full project lifecycle.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### II. TypeScript Strict Mode
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+TypeScript MUST be used in strict mode across all projects (frontend and
+backend):
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+- `strict: true` MUST appear in every `tsconfig.json`; no exceptions.
+- The `any` type is PROHIBITED; use `unknown` with type narrowing when the
+  type is genuinely dynamic.
+- All function parameters and return types MUST be explicitly typed.
+- Object shapes MUST use interfaces; type aliases MUST be reserved for unions,
+  intersections, and mapped types.
+- Numeric magic values are PROHIBITED; use `const enum` or string literal
+  unions instead.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+**Rationale**: Strict typing surfaces bugs at compile time, serves as inline
+documentation, and enables confident large-scale refactoring.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### III. Architecture Separation
+
+The system MUST maintain clear boundaries between the frontend (mobile app)
+and backend (API):
+
+- The frontend MUST communicate with the backend exclusively through versioned
+  API contracts (REST or GraphQL).
+- Business logic MUST NOT live in UI components; it MUST be extracted to
+  dedicated service or hook layers.
+- Direct database access from the frontend is PROHIBITED.
+- Shared types (DTOs, enums, contract interfaces) MUST live in a shared
+  package or contract definition file; duplication across layers is
+  PROHIBITED.
+
+**Rationale**: Decoupled layers allow independent deployment, testing, and
+team ownership without cascading breakage.
+
+### IV. Testing Discipline
+
+Automated tests are REQUIRED for all non-trivial logic:
+
+- Unit tests MUST cover all service-layer functions and utility modules.
+- Integration tests MUST cover all API endpoints and critical data flows.
+- A feature is NOT considered complete until its acceptance scenarios have
+  passing tests.
+- Tests MUST be co-located with source or in a parallel `tests/` directory;
+  orphaned test files are PROHIBITED.
+- Flaky tests MUST be fixed or deleted; indefinite skipping is PROHIBITED.
+
+**Rationale**: Tests are the safety net that lets the codebase evolve without
+regressions and serve as living documentation of expected behaviour.
+
+### V. Simplicity (YAGNI)
+
+Complexity MUST be justified by a current, demonstrated need:
+
+- Abstractions MUST NOT be built for hypothetical future requirements.
+- Three similar inline expressions are preferable to a premature helper.
+- Dependencies MUST be added only when the need is clear and hand-rolling the
+  solution would be materially worse.
+- Performance optimizations MUST be driven by measured profiling data, not
+  speculation.
+
+**Rationale**: Unnecessary complexity is a liability. Simple code is easier
+to maintain, test, debug, and hand off.
+
+## Technology Stack
+
+- **Language**: TypeScript (strict mode) across all layers.
+- **Frontend**: React Native (mobile — iOS and Android targets).
+- **Backend**: Node.js API (framework selected per feature planning, e.g.,
+  NestJS, Fastify, or Express).
+- **Testing**: Jest for unit and integration tests; Detox or equivalent for
+  mobile end-to-end tests.
+- **Package manager**: TODO(PACKAGE_MANAGER): confirm preferred package
+  manager (npm / yarn / pnpm) before first feature spec.
+- **Shared contracts**: Shared TypeScript package or dedicated contract
+  definitions directory shared between frontend and backend.
+
+## Development Workflow
+
+- Feature branches MUST branch from `main` and follow the naming convention
+  `###-feature-name`.
+- All code MUST pass linting (`eslint`) and type-checking (`tsc --noEmit`)
+  before a pull request is opened.
+- Pull requests MUST include passing tests and a description of which
+  acceptance scenarios were validated.
+- Breaking changes to any API contract MUST be versioned and documented in
+  the spec before the breaking change is merged.
+- Commits MUST be atomic and descriptive; "WIP", "fix", or "misc" commits
+  are PROHIBITED on `main`.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution supersedes all other practices, prior conventions, and
+individual preferences. Amendments require:
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+1. A written rationale explaining what changes and why.
+2. A version increment following semantic versioning rules:
+   - **MAJOR**: Backward-incompatible principle removals or redefinitions.
+   - **MINOR**: New principle or section added or materially expanded.
+   - **PATCH**: Clarifications, wording, or non-semantic refinements.
+3. `LAST_AMENDED_DATE` MUST be updated to the ISO date of the change.
+4. All dependent templates (plan, spec, tasks) MUST be reviewed and updated
+   to reflect the amendment before it is ratified.
+
+All code reviews MUST verify compliance with the Core Principles above.
+Violations MUST be documented in the feature plan's Complexity Tracking table
+with explicit justification. Runtime development guidance is in `CLAUDE.md`.
+
+**Version**: 1.0.0 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-05-07
