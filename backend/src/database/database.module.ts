@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { Chore } from '../chores/chore.entity';
 import { ChoreCompletion } from '../completions/chore-completion.entity';
 import { User } from '../users/user.entity';
+import { Group } from '../groups/group.entity';
 
 dotenv.config();
 
@@ -24,7 +25,7 @@ console.log(
         host: process.env['DATABASE_HOST'] ?? 'localhost',
         port: parseInt(process.env['DATABASE_PORT'] ?? '5432', 10),
         database: process.env['DATABASE_NAME'] ?? 'tdahouse',
-        entities: [User, Chore, ChoreCompletion],
+        entities: [User, Chore, ChoreCompletion, Group],
         synchronize: false,
         migrationsRun: true,
         migrations: [__dirname + '/../migrations/*.js'],

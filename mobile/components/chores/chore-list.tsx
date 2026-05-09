@@ -1,9 +1,20 @@
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useRouter } from 'expo-router';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../constants/theme';
 import { ChoreRow } from './chore-row';
+import { GroupSection } from './group-section';
+import { PersonalHeader } from './group-header';
 import { patch } from '../../services/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../../hooks/use-auth';
+import { useGroups } from '../../hooks/use-groups';
 import type { ChoreWithCompletion, SortPreference } from '@shared/chore';
 import type { UpdatePreferencesDto, UserProfile } from '@shared/user';
 
@@ -14,7 +25,9 @@ interface Props {
 }
 
 export function ChoreList({ chores, date, isError }: Props) {
+  const router = useRouter();
   const { data: user } = useCurrentUser();
+  const { data: groups = [] } = useGroups();
   const queryClient = useQueryClient();
 
   const toggleSort = async () => {
@@ -27,6 +40,8 @@ export function ChoreList({ chores, date, isError }: Props) {
     queryClient.invalidateQueries({ queryKey: ['chores', date] });
   };
 
+  const personalChores = chores.filter((c) => c.groupId === null);
+
   return (
     <View style={styles.container}>
       {isError && (
@@ -37,25 +52,50 @@ export function ChoreList({ chores, date, isError }: Props) {
 
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Chores</Text>
-        <TouchableOpacity onPress={toggleSort} style={styles.sortBtn}>
-          <Text style={styles.sortBtnText}>
-            {user?.sortPreference === 'ALPHABETICAL' ? 'A–Z' : 'Added'}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            onPress={() => router.push('/group/create')}
+            style={[styles.actionBtn, styles.newGroupBtn]}
+          >
+            <Text style={styles.newGroupBtnText}>+ Group</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={toggleSort} style={styles.actionBtn}>
+            <Text style={styles.sortBtnText}>
+              {user?.sortPreference === 'ALPHABETICAL' ? 'A–Z' : 'Added'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      <FlatList
-        data={chores}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <ChoreRow chore={item} date={date} />}
-        contentContainerStyle={chores.length === 0 && styles.emptyContainer}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>No chores for this day 🎉</Text>
-          </View>
-        }
-        showsVerticalScrollIndicator={false}
-      />
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Personal section — always pinned at top */}
+        <View style={styles.sectionWrapper}>
+          <PersonalHeader choreCount={personalChores.length} />
+          {personalChores.map((chore) => (
+            <ChoreRow key={chore.id} chore={chore} date={date} />
+          ))}
+          {personalChores.length === 0 && groups.length === 0 && (
+            <View style={styles.emptyHint}>
+              <Text style={styles.emptyHintText}>
+                No personal chores today. Tap "+ Group" to organize your chores.
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {/* Named group sections */}
+        {groups.map((group) => {
+          const groupChores = chores.filter((c) => c.groupId === group.id);
+          return (
+            <GroupSection
+              key={group.id}
+              group={group}
+              chores={groupChores}
+              date={date}
+            />
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
@@ -87,18 +127,39 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.bold,
     color: Colors.textDark,
   },
-  sortBtn: {
+  headerActions: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  actionBtn: {
     paddingVertical: 6,
     paddingHorizontal: Spacing.sm,
     backgroundColor: Colors.primaryBG,
     borderRadius: Radius.round,
+  },
+  newGroupBtn: {
+    backgroundColor: Colors.primary,
+  },
+  newGroupBtnText: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.medium,
+    color: Colors.textLight,
   },
   sortBtnText: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.medium,
     color: Colors.primary,
   },
-  emptyContainer: { flex: 1 },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyText: { fontSize: FontSize.body, color: Colors.textMid },
+  sectionWrapper: {
+    marginBottom: Spacing.xs,
+  },
+  emptyHint: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+  },
+  emptyHintText: {
+    fontSize: FontSize.sm,
+    color: Colors.textMid,
+    textAlign: 'center',
+  },
 });

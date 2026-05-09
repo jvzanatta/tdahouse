@@ -5,9 +5,14 @@ import { ChoresController } from './chores.controller';
 import { Chore } from './chore.entity';
 import { ChoreCompletion } from '../completions/chore-completion.entity';
 import { UsersModule } from '../users/users.module';
+import { GroupsModule } from '../groups/groups.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Chore, ChoreCompletion]), UsersModule],
+  imports: [
+    TypeOrmModule.forFeature([Chore, ChoreCompletion]),
+    UsersModule,
+    GroupsModule,
+  ],
   providers: [ChoresService],
   controllers: [ChoresController],
   exports: [ChoresService],

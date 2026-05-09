@@ -9,6 +9,7 @@ import { Repository } from 'typeorm';
 import { Chore, Weekday } from './chore.entity';
 import { ChoreCompletion } from '../completions/chore-completion.entity';
 import { SortPreference } from '../users/user.entity';
+import { GroupsService } from '../groups/groups.service';
 import type {
   CreateChoreDto,
   UpdateChoreDto,
@@ -56,6 +57,7 @@ export class ChoresService {
     private readonly choresRepo: Repository<Chore>,
     @InjectRepository(ChoreCompletion)
     private readonly completionsRepo: Repository<ChoreCompletion>,
+    private readonly groupsService: GroupsService,
   ) {}
 
   async findForDate(
@@ -95,6 +97,7 @@ export class ChoresService {
       userId: chore.userId,
       name: chore.name,
       recurringDays: chore.recurringDays,
+      groupId: chore.groupId,
       createdAt: chore.createdAt.toISOString(),
       completedOnDate: completionMap.get(chore.id) ?? false,
     }));
@@ -103,7 +106,8 @@ export class ChoresService {
   async create(userId: string, dto: CreateChoreDto): Promise<Chore> {
     const name = validateName(dto.name);
     const recurringDays = validateDays(dto.recurringDays);
-    const chore = this.choresRepo.create({ userId, name, recurringDays });
+    const groupId = await this.resolveGroupId(userId, dto.groupId);
+    const chore = this.choresRepo.create({ userId, name, recurringDays, groupId });
     return this.choresRepo.save(chore);
   }
 
@@ -116,6 +120,8 @@ export class ChoresService {
     if (dto.name !== undefined) chore.name = validateName(dto.name);
     if (dto.recurringDays !== undefined)
       chore.recurringDays = validateDays(dto.recurringDays);
+    if (dto.groupId !== undefined)
+      chore.groupId = await this.resolveGroupId(userId, dto.groupId);
     return this.choresRepo.save(chore);
   }
 
@@ -129,5 +135,15 @@ export class ChoresService {
     if (!chore) throw new NotFoundException('Chore not found');
     if (chore.userId !== userId) throw new ForbiddenException();
     return chore;
+  }
+
+  private async resolveGroupId(
+    userId: string,
+    groupId: string | null | undefined,
+  ): Promise<string | null> {
+    if (groupId === undefined || groupId === null) return groupId ?? null;
+    const group = await this.groupsService.findOneByUser(userId, groupId);
+    if (!group) throw new BadRequestException('Group not found.');
+    return group.id;
   }
 }

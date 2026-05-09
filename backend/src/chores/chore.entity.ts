@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 import { User } from '../users/user.entity';
 import { ChoreCompletion } from '../completions/chore-completion.entity';
+import { Group } from '../groups/group.entity';
 
 export enum Weekday {
   MONDAY = 'MONDAY',
@@ -41,9 +42,19 @@ export class Chore {
   @UpdateDateColumn()
   updatedAt!: Date;
 
+  @Column({ nullable: true, type: 'uuid' })
+  groupId!: string | null;
+
   @ManyToOne(() => User, (user) => user.chores, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' })
   user!: User;
+
+  @ManyToOne(() => Group, (group) => group.chores, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'groupId' })
+  group!: Group | null;
 
   @OneToMany(() => ChoreCompletion, (c) => c.chore)
   completions!: ChoreCompletion[];

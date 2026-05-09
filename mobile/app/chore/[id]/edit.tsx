@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Alert,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import {
   Colors, FontSize, FontWeight, Radius, Shadows, Spacing, TouchTarget,
 } from '../../../constants/theme';
 import { useChoresForDate, useUpdateChore, useDeleteChore } from '../../../hooks/use-chores';
+import { useGroups } from '../../../hooks/use-groups';
 import type { Weekday } from '@shared/chore';
 
 const WEEKDAYS: { key: Weekday; label: string }[] = [
@@ -34,17 +36,23 @@ export default function EditChoreScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { data: chores = [] } = useChoresForDate(todayStr());
+  const { data: groups = [] } = useGroups();
   const chore = chores.find((c) => c.id === id);
 
   const [name, setName] = useState(chore?.name ?? '');
   const [selectedDays, setSelectedDays] = useState<Weekday[]>(
     (chore?.recurringDays ?? []) as Weekday[],
   );
+  const [groupId, setGroupId] = useState<string | null>(chore?.groupId ?? null);
   const [nameError, setNameError] = useState('');
   const [daysError, setDaysError] = useState('');
+  const [pickerVisible, setPickerVisible] = useState(false);
 
   const { mutate: updateChore, isPending: isUpdating } = useUpdateChore();
   const { mutate: deleteChore, isPending: isDeleting } = useDeleteChore();
+
+  const selectedGroupName =
+    groupId ? (groups.find((g) => g.id === groupId)?.name ?? 'Personal') : 'Personal';
 
   const toggleDay = (day: Weekday) => {
     setDaysError('');
@@ -62,7 +70,7 @@ export default function EditChoreScreen() {
     if (!valid || !id) return;
 
     updateChore(
-      { id, dto: { name: name.trim(), recurringDays: selectedDays } },
+      { id, dto: { name: name.trim(), recurringDays: selectedDays, groupId } },
       { onSuccess: () => router.back() },
     );
   };
@@ -96,6 +104,15 @@ export default function EditChoreScreen() {
         {nameError ? <Text style={styles.error}>{nameError}</Text> : <View />}
         <Text style={styles.charCount}>{name.length}/100</Text>
       </View>
+
+      <Text style={styles.label}>Group</Text>
+      <TouchableOpacity
+        style={styles.pickerBtn}
+        onPress={() => setPickerVisible(true)}
+      >
+        <Text style={styles.pickerBtnText}>{selectedGroupName}</Text>
+        <Text style={styles.pickerChevron}>›</Text>
+      </TouchableOpacity>
 
       <Text style={styles.label}>Recurring days</Text>
       <View style={styles.daysGrid}>
@@ -139,6 +156,38 @@ export default function EditChoreScreen() {
           <Text style={styles.deleteBtnText}>Delete Chore</Text>
         )}
       </TouchableOpacity>
+
+      <Modal
+        visible={pickerVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPickerVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setPickerVisible(false)}
+        >
+          <View style={styles.modalSheet}>
+            <Text style={styles.modalTitle}>Select Group</Text>
+            <TouchableOpacity
+              style={[styles.groupOption, groupId === null && styles.groupOptionSelected]}
+              onPress={() => { setGroupId(null); setPickerVisible(false); }}
+            >
+              <Text style={styles.groupOptionText}>Personal</Text>
+            </TouchableOpacity>
+            {groups.map((g) => (
+              <TouchableOpacity
+                key={g.id}
+                style={[styles.groupOption, groupId === g.id && styles.groupOptionSelected]}
+                onPress={() => { setGroupId(g.id); setPickerVisible(false); }}
+              >
+                <Text style={styles.groupOptionText}>{g.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </ScrollView>
   );
 }
@@ -161,6 +210,18 @@ const styles = StyleSheet.create({
   charRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: Spacing.xs },
   charCount: { fontSize: FontSize.xs, color: Colors.textMid },
   error: { fontSize: FontSize.sm, color: Colors.error, marginBottom: Spacing.xs },
+  pickerBtn: {
+    backgroundColor: Colors.cream,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.sm,
+    minHeight: TouchTarget.minHeight,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    ...Shadows.sm,
+  },
+  pickerBtnText: { fontSize: FontSize.body, color: Colors.textDark },
+  pickerChevron: { fontSize: FontSize.h3, color: Colors.textMid },
   daysGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, marginBottom: Spacing.xs },
   dayBtn: {
     backgroundColor: Colors.cream, borderRadius: Radius.md,
@@ -183,4 +244,31 @@ const styles = StyleSheet.create({
   btnDisabled: { opacity: 0.6 },
   saveBtnText: { fontSize: FontSize.body, fontWeight: FontWeight.bold, color: Colors.textDark },
   deleteBtnText: { fontSize: FontSize.body, fontWeight: FontWeight.bold, color: Colors.textLight },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: Colors.surfaceCard,
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
+    padding: Spacing.sm,
+    paddingBottom: Spacing.lg,
+  },
+  modalTitle: {
+    fontSize: FontSize.h3,
+    fontWeight: FontWeight.bold,
+    color: Colors.textDark,
+    textAlign: 'center',
+    marginBottom: Spacing.sm,
+  },
+  groupOption: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.md,
+    marginVertical: 2,
+  },
+  groupOptionSelected: { backgroundColor: Colors.primaryBG },
+  groupOptionText: { fontSize: FontSize.body, color: Colors.textDark },
 });

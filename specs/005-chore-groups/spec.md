@@ -62,21 +62,22 @@ A user can rename an existing group or delete it entirely.
 
 **Why this priority**: Maintenance operations that improve long-term usability but are not required for the initial group experience.
 
-**Independent Test**: Can be tested independently by renaming a group and verifying the new name appears in all locations, or deleting a group and deciding what happens to its chores.
+**Independent Test**: Can be tested independently by renaming a group and verifying the new name appears in all locations, or deleting a group and verifying its chores move to the personal section.
 
 **Acceptance Scenarios**:
 
-1. **Given** the user long-presses or opens options on a group header, **When** they choose "Rename", **Then** they can edit the name and it updates everywhere.
-2. **Given** the user chooses "Delete" on a group, **When** they confirm, **Then** the group is removed and its associated chores become ungrouped (personal).
+1. **Given** a group header is visible, **When** the user swipes left on the header, **Then** Rename and Delete actions are revealed (matching the chore row swipe pattern).
+2. **Given** the swipe actions are revealed, **When** the user taps "Rename", **Then** an inline or modal input appears pre-filled with the current name; on confirmation the name updates everywhere.
+3. **Given** the swipe actions are revealed, **When** the user taps "Delete" and confirms, **Then** the group is removed and all its chores move to the personal (ungrouped) section.
 
 ---
 
 ### Edge Cases
 
-- What happens when a user deletes a group that has chores? → Chores are moved to "No Group" (ungrouped/personal).
-- What happens if the user has no groups yet? → Only the personal/ungrouped section is shown, with a prompt to create a group.
+- What happens when a user deletes a group that has chores? → Chores are moved to the personal section (pinned at top).
+- What happens if the user has no groups yet? → Only the personal section is shown (pinned at top), with a prompt to create a group.
 - How does the system handle a group name that exceeds a reasonable length? → A maximum name length is enforced (assumed 50 characters) with an error message.
-- What if a user tries to create more groups than a practical limit? → [NEEDS CLARIFICATION: is there a maximum number of groups per user?]
+- What if a user tries to create more groups than a practical limit? → There is no hard limit; users may create as many groups as needed.
 
 ## Requirements *(mandatory)*
 
@@ -86,15 +87,15 @@ A user can rename an existing group or delete it entirely.
 - **FR-002**: Group names MUST be unique per user and non-empty.
 - **FR-003**: Group names MUST be limited to a maximum of 50 characters.
 - **FR-004**: Users MUST be able to assign a chore to a group when creating or editing it.
-- **FR-005**: Users MUST be able to leave a chore unassigned to any group (personal/ungrouped chores).
+- **FR-005**: Users MUST be able to leave a chore unassigned to any group (personal chores).
 - **FR-006**: The chore list MUST display groups as labeled, collapsible sections.
-- **FR-007**: Ungrouped (personal) chores MUST appear in a dedicated section separate from grouped chores.
+- **FR-007**: The personal (ungrouped) section MUST always be pinned at the top of the chore list, above all named groups.
 - **FR-008**: Users MUST be able to collapse and expand group sections independently.
 - **FR-009**: The collapse/expand state of each group MUST persist across sessions.
 - **FR-010**: Users MUST be able to rename an existing group.
 - **FR-011**: Users MUST be able to delete a group; its chores MUST be moved to the ungrouped/personal section.
 - **FR-012**: System MUST prevent duplicate group names for the same user.
-- **FR-013**: Maximum number of groups per user is [NEEDS CLARIFICATION: no stated limit — reasonable default is 20].
+- **FR-013**: There is no hard limit on the number of groups a user can create.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -111,6 +112,14 @@ A user can rename an existing group or delete it entirely.
 - **SC-003**: Collapsing or expanding a group section responds within 300ms with no perceptible lag.
 - **SC-004**: 90% of users successfully organize chores into at least one group within their first session after the feature is introduced.
 - **SC-005**: The collapsed/expanded state of all groups is correctly restored on every app restart or screen reload.
+
+## Clarifications
+
+### Session 2026-05-08
+
+- Q: How does the user access group management actions (Rename / Delete)? → A: Swipe-to-reveal actions on the group header, consistent with the chore row interaction pattern.
+- Q: Where does the personal (ungrouped) section appear relative to named groups? → A: Always pinned at the top of the list, above all named groups.
+- Q: Is there a maximum number of groups per user? → A: No hard limit; users may create as many groups as needed.
 
 ## Assumptions
 

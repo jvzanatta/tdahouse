@@ -78,12 +78,12 @@ The Expo app is already bootstrapped. Key files:
 ## Active Feature
 
 <!-- SPECKIT START -->
-**002-user-signup** (branch: `002-user-signup`) — re-planning complete (spec clarified 2026-05-08)
-- Plan: `specs/002-user-signup/plan.md`
-- Spec: `specs/002-user-signup/spec.md`
-- Data model: `specs/002-user-signup/data-model.md`
-- API contract: `specs/002-user-signup/contracts/api.md`
-- Quickstart: `specs/002-user-signup/quickstart.md`
-- Key change: post-signup redirects to `/login`; `useRegister` no longer auto-logs in (FR-011)
-- Next step: `/speckit-tasks` (add T009 + T010 to existing task list)
+**005-chore-groups** (branch: `005-chore-groups`) — planning complete (2026-05-08)
+- Plan: `specs/005-chore-groups/plan.md`
+- Spec: `specs/005-chore-groups/spec.md`
+- Data model: `specs/005-chore-groups/data-model.md`
+- API contract: `specs/005-chore-groups/contracts/api.md`
+- Quickstart: `specs/005-chore-groups/quickstart.md`
+- Research: `specs/005-chore-groups/research.md`
+- Next step: `/speckit-tasks`
 <!-- SPECKIT END -->

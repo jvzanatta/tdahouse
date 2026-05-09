@@ -19,14 +19,17 @@ export interface Chore {
 
 export interface ChoreWithCompletion extends Chore {
   completedOnDate: boolean;
+  groupId: string | null;
 }
 
 export interface CreateChoreDto {
   name: string;
   recurringDays: Weekday[];
+  groupId?: string | null;
 }
 
 export interface UpdateChoreDto {
   name?: string;
   recurringDays?: Weekday[];
+  groupId?: string | null;
 }

@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { Chore } from '../chores/chore.entity';
 import { ChoreCompletion } from '../completions/chore-completion.entity';
 import { User } from '../users/user.entity';
+import { Group } from '../groups/group.entity';
 
 console.log('Initializing database connection...');
 console.log(
@@ -18,7 +19,7 @@ export const AppDataSource = new DataSource({
   host: process.env['DATABASE_HOST'] ?? 'localhost',
   port: parseInt(process.env['DATABASE_PORT'] ?? '5432', 10),
   database: process.env['DATABASE_NAME'] ?? 'tdahouse',
-  entities: [User, Chore, ChoreCompletion],
+  entities: [User, Chore, ChoreCompletion, Group],
   migrations: ['src/migrations/*.ts'],
   synchronize: false,
 });

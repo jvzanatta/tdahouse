@@ -14,9 +14,11 @@ const mockChore: Chore = {
   userId,
   name: 'Laundry',
   recurringDays: [Weekday.MONDAY],
+  groupId: null,
   createdAt: new Date(),
   updatedAt: new Date(),
   user: {} as never,
+  group: null,
   completions: [],
 };
 

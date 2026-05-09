@@ -8,19 +8,23 @@ import {
 import { ChoresService } from './chores.service';
 import { Chore, Weekday } from './chore.entity';
 import { ChoreCompletion } from '../completions/chore-completion.entity';
+import { GroupsService } from '../groups/groups.service';
 import { SortPreference } from '../users/user.entity';
 
 const userId = 'user-1';
 const choreId = 'chore-1';
+const groupId = 'group-1';
 
 const makeChore = (overrides: Partial<Chore> = {}): Chore => ({
   id: choreId,
   userId,
   name: 'Laundry',
   recurringDays: [Weekday.MONDAY, Weekday.THURSDAY],
+  groupId: null,
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date(),
   user: {} as never,
+  group: null,
   completions: [],
   ...overrides,
 });
@@ -38,6 +42,9 @@ describe('ChoresService', () => {
   const completionsRepo = {
     createQueryBuilder: jest.fn(),
   };
+  const groupsService = {
+    findOneByUser: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -49,6 +56,7 @@ describe('ChoresService', () => {
           provide: getRepositoryToken(ChoreCompletion),
           useValue: completionsRepo,
         },
+        { provide: GroupsService, useValue: groupsService },
       ],
     }).compile();
     service = module.get<ChoresService>(ChoresService);
@@ -128,6 +136,7 @@ describe('ChoresService', () => {
       const result = await service.create(userId, {
         name: 'Laundry',
         recurringDays: ['MONDAY', 'THURSDAY'],
+        // no groupId — resolveGroupId returns null
       });
       expect(result.name).toBe('Laundry');
     });
@@ -145,6 +154,7 @@ describe('ChoresService', () => {
     });
 
     it('strips duplicate days', async () => {
+      groupsService.findOneByUser.mockResolvedValue(null);
       choresRepo.create.mockImplementation((data: Partial<Chore>) => ({
         ...makeChore(),
         ...data,
@@ -155,6 +165,30 @@ describe('ChoresService', () => {
         recurringDays: ['MONDAY', 'MONDAY', 'FRIDAY'],
       });
       expect(result.recurringDays).toHaveLength(2);
+    });
+
+    it('sets groupId when valid group provided', async () => {
+      groupsService.findOneByUser.mockResolvedValue({ id: groupId });
+      const chore = makeChore({ groupId });
+      choresRepo.create.mockReturnValue(chore);
+      choresRepo.save.mockResolvedValue(chore);
+      const result = await service.create(userId, {
+        name: 'Laundry',
+        recurringDays: ['MONDAY'],
+        groupId,
+      });
+      expect(result.groupId).toBe(groupId);
+    });
+
+    it('throws BadRequestException when groupId references unknown group', async () => {
+      groupsService.findOneByUser.mockResolvedValue(null);
+      await expect(
+        service.create(userId, {
+          name: 'Laundry',
+          recurringDays: ['MONDAY'],
+          groupId: 'bad-group',
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -167,6 +201,23 @@ describe('ChoresService', () => {
         name: 'Laundry (delicates)',
       });
       expect(result.name).toBe('Laundry (delicates)');
+    });
+
+    it('moves chore to group when valid groupId provided', async () => {
+      const chore = makeChore();
+      choresRepo.findOne.mockResolvedValue(chore);
+      groupsService.findOneByUser.mockResolvedValue({ id: groupId });
+      choresRepo.save.mockImplementation((c: Chore) => Promise.resolve(c));
+      const result = await service.update(userId, choreId, { groupId });
+      expect(result.groupId).toBe(groupId);
+    });
+
+    it('moves chore to personal when groupId set to null', async () => {
+      const chore = makeChore({ groupId });
+      choresRepo.findOne.mockResolvedValue(chore);
+      choresRepo.save.mockImplementation((c: Chore) => Promise.resolve(c));
+      const result = await service.update(userId, choreId, { groupId: null });
+      expect(result.groupId).toBeNull();
     });
 
     it('throws ForbiddenException for wrong user', async () => {
