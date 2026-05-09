@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post, patch, del } from '../services/api';
-import type { Group, CreateGroupDto, UpdateGroupDto } from '@shared/group';
+import type { Group, GroupMember, CreateGroupDto, UpdateGroupDto } from '@shared/group';
 
 const groupKeys = {
   all: ['groups'] as const,
+  members: (groupId: string) => ['groups', groupId, 'members'] as const,
 };
 
 export function useGroups() {
@@ -31,6 +32,14 @@ export function useUpdateGroup() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
     },
+  });
+}
+
+export function useGroupMembers(groupId: string) {
+  return useQuery({
+    queryKey: groupKeys.members(groupId),
+    queryFn: () => get<GroupMember[]>(`/groups/${groupId}/members`),
+    enabled: !!groupId,
   });
 }
 

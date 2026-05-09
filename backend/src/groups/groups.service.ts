@@ -1,63 +1,97 @@
-import
-  {
-    ConflictException,
-    Injectable,
-    NotFoundException,
-  } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { CreateGroupDto, UpdateGroupDto } from '@shared/group';
+import type { CreateGroupDto, GroupMember, UpdateGroupDto } from '@shared/group';
 import { QueryFailedError, Repository } from 'typeorm';
 import { Group } from './group.entity';
+import { UserGroup, GroupRole } from './user-group.entity';
+
+function deriveDisplayName(email: string): string {
+  return email.split('@')[0];
+}
 
 @Injectable()
 export class GroupsService {
   constructor(
     @InjectRepository(Group)
     private readonly groupsRepo: Repository<Group>,
+    @InjectRepository(UserGroup)
+    private readonly userGroupRepo: Repository<UserGroup>,
   ) {}
 
-  findAll(userId: string): Promise<Group[]> {
-    return this.groupsRepo.find({
+  async findAll(userId: string): Promise<Group[]> {
+    const memberships = await this.userGroupRepo.find({
       where: { userId },
-      order: { displayOrder: 'ASC' },
+      relations: ['group'],
     });
+    return memberships
+      .map((m) => m.group)
+      .sort((a, b) => a.displayOrder - b.displayOrder);
   }
 
   async findOneByUser(userId: string, groupId: string): Promise<Group | null> {
-    return this.groupsRepo.findOne({ where: { id: groupId, userId } });
+    const membership = await this.userGroupRepo.findOne({
+      where: { userId, groupId },
+      relations: ['group'],
+    });
+    return membership?.group ?? null;
+  }
+
+  async assertMember(userId: string, groupId: string): Promise<void> {
+    const membership = await this.userGroupRepo.findOne({ where: { userId, groupId } });
+    if (!membership) throw new ForbiddenException('Not a member of this group');
   }
 
   async create(userId: string, dto: CreateGroupDto): Promise<Group> {
     const trimmed = dto.name.trim();
     if (!trimmed) throw new ConflictException('Group name cannot be empty');
 
-    const result = await this.groupsRepo
-      .createQueryBuilder('g')
-      .select('MAX(g.displayOrder)', 'max')
-      .where('g.userId = :userId', { userId })
-      .getRawOne<{ max: number | null }>();
+    const memberships = await this.userGroupRepo.find({ where: { userId } });
+    const ownedGroupIds = memberships
+      .filter((m) => m.role === GroupRole.OWNER)
+      .map((m) => m.groupId);
 
-    const max = result?.max;
+    let maxOrder = -1;
+    if (ownedGroupIds.length > 0) {
+      const result = await this.groupsRepo
+        .createQueryBuilder('g')
+        .select('MAX(g.displayOrder)', 'max')
+        .where('g.id IN (:...ids)', { ids: ownedGroupIds })
+        .getRawOne<{ max: number | null }>();
+      maxOrder = result?.max ?? -1;
+    }
 
     const group = this.groupsRepo.create({
-      userId,
+      creatorId: userId,
       name: trimmed,
-      displayOrder: (max ?? -1) + 1,
+      displayOrder: maxOrder + 1,
     });
 
+    let saved: Group;
     try {
-      return await this.groupsRepo.save(group);
+      saved = await this.groupsRepo.save(group);
     } catch (e) {
       if (
         e instanceof QueryFailedError &&
         (e as unknown as { code?: string }).code === '23505'
       ) {
-        throw new ConflictException(
-          `A group named "${trimmed}" already exists.`,
-        );
+        throw new ConflictException(`A group named "${trimmed}" already exists.`);
       }
       throw e;
     }
+
+    const membership = this.userGroupRepo.create({
+      userId,
+      groupId: saved.id,
+      role: GroupRole.OWNER,
+    });
+    await this.userGroupRepo.save(membership);
+
+    return saved;
   }
 
   async rename(
@@ -77,9 +111,7 @@ export class GroupsService {
         e instanceof QueryFailedError &&
         (e as unknown as { code?: string }).code === '23505'
       ) {
-        throw new ConflictException(
-          `A group named "${trimmed}" already exists.`,
-        );
+        throw new ConflictException(`A group named "${trimmed}" already exists.`);
       }
       throw e;
     }
@@ -90,9 +122,34 @@ export class GroupsService {
     await this.groupsRepo.remove(group);
   }
 
+  async getMembers(callerUserId: string, groupId: string): Promise<GroupMember[]> {
+    await this.assertMember(callerUserId, groupId);
+
+    const memberships = await this.userGroupRepo.find({
+      where: { groupId },
+      relations: ['user'],
+    });
+
+    return memberships.map((m) => ({
+      userId: m.userId,
+      displayName: deriveDisplayName(m.user.email),
+      role: m.role,
+      joinedAt: m.joinedAt.toISOString(),
+    }));
+  }
+
+  async leaveGroup(userId: string, groupId: string): Promise<void> {
+    const membership = await this.userGroupRepo.findOne({ where: { userId, groupId } });
+    if (!membership) throw new ForbiddenException('Not a member of this group');
+    if (membership.role === GroupRole.OWNER) {
+      throw new ForbiddenException('Group owner cannot leave the group');
+    }
+    await this.userGroupRepo.remove(membership);
+  }
+
   private async findOwned(userId: string, groupId: string): Promise<Group> {
     const group = await this.groupsRepo.findOne({
-      where: { id: groupId, userId },
+      where: { id: groupId, creatorId: userId },
     });
     if (!group) throw new NotFoundException('Group not found');
     return group;

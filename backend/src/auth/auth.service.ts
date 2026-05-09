@@ -8,6 +8,7 @@ import { Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { User } from '../users/user.entity';
+import { InvitationsService } from '../invitations/invitations.service';
 import type {
   AuthResponse,
   LoginDto,
@@ -21,6 +22,7 @@ export class AuthService {
     @InjectRepository(User)
     private readonly usersRepo: Repository<User>,
     private readonly jwtService: JwtService,
+    private readonly invitationsService: InvitationsService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthResponse> {
@@ -35,6 +37,9 @@ export class AuthService {
       passwordHash,
     });
     const saved = await this.usersRepo.save(user);
+
+    await this.invitationsService.autoAcceptForEmail(saved.email, saved.id);
+
     return this.buildAuthResponse(saved);
   }
 

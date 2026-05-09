@@ -4,9 +4,11 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CompletionsService } from './completions.service';
 import { ChoreCompletion } from './chore-completion.entity';
 import { Chore, Weekday } from '../chores/chore.entity';
+import { UserGroup, GroupRole } from '../groups/user-group.entity';
 
 const userId = 'user-1';
 const choreId = 'chore-1';
+const groupId = 'group-1';
 const date = '2026-05-04';
 
 const mockChore: Chore = {
@@ -22,6 +24,12 @@ const mockChore: Chore = {
   completions: [],
 };
 
+const mockGroupChore: Chore = {
+  ...mockChore,
+  userId: 'other-user',
+  groupId,
+};
+
 describe('CompletionsService', () => {
   let service: CompletionsService;
 
@@ -31,6 +39,9 @@ describe('CompletionsService', () => {
     save: jest.fn(),
   };
   const choresRepo = {
+    findOne: jest.fn(),
+  };
+  const userGroupRepo = {
     findOne: jest.fn(),
   };
 
@@ -44,6 +55,7 @@ describe('CompletionsService', () => {
           useValue: completionsRepo,
         },
         { provide: getRepositoryToken(Chore), useValue: choresRepo },
+        { provide: getRepositoryToken(UserGroup), useValue: userGroupRepo },
       ],
     }).compile();
     service = module.get<CompletionsService>(CompletionsService);
@@ -99,6 +111,30 @@ describe('CompletionsService', () => {
     choresRepo.findOne.mockResolvedValue(null);
     await expect(service.upsert(userId, choreId, date, true)).rejects.toThrow(
       NotFoundException,
+    );
+  });
+
+  it('allows group member to toggle a group chore', async () => {
+    choresRepo.findOne.mockResolvedValue(mockGroupChore);
+    userGroupRepo.findOne.mockResolvedValue({
+      userId,
+      groupId,
+      role: GroupRole.MEMBER,
+    } as UserGroup);
+    completionsRepo.findOne.mockResolvedValue(null);
+    const newRecord = { choreId, userId, date, completed: true } as ChoreCompletion;
+    completionsRepo.create.mockReturnValue(newRecord);
+    completionsRepo.save.mockResolvedValue(newRecord);
+
+    const result = await service.upsert(userId, choreId, date, true);
+    expect(result.completed).toBe(true);
+  });
+
+  it('throws ForbiddenException when non-member tries to toggle a group chore', async () => {
+    choresRepo.findOne.mockResolvedValue(mockGroupChore);
+    userGroupRepo.findOne.mockResolvedValue(null);
+    await expect(service.upsert('stranger', choreId, date, true)).rejects.toThrow(
+      ForbiddenException,
     );
   });
 });

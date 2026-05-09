@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { GroupsController } from './groups.controller';
 import { GroupsService } from './groups.service';
+import { InvitationsService } from '../invitations/invitations.service';
 import { Group } from './group.entity';
 
 const userId = 'user-1';
@@ -13,13 +14,14 @@ const jwtReq = { user: { sub: userId, email: 'u@test.com' } };
 
 const makeGroup = (overrides: Partial<Group> = {}): Group => ({
   id: groupId,
-  userId,
+  creatorId: userId,
   name: 'Casa',
   displayOrder: 0,
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date(),
-  user: {} as never,
+  creator: {} as never,
   chores: [],
+  memberships: [],
   ...overrides,
 });
 
@@ -32,12 +34,21 @@ describe('GroupsController', () => {
     rename: jest.fn(),
     remove: jest.fn(),
   };
+  const invitationsService = {
+    sendInvite: jest.fn(),
+    listPending: jest.fn(),
+    cancelInvitation: jest.fn(),
+    resendInvitation: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       controllers: [GroupsController],
-      providers: [{ provide: GroupsService, useValue: groupsService }],
+      providers: [
+        { provide: GroupsService, useValue: groupsService },
+        { provide: InvitationsService, useValue: invitationsService },
+      ],
     }).compile();
     controller = module.get<GroupsController>(GroupsController);
   });

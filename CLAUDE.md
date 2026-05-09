@@ -78,12 +78,12 @@ The Expo app is already bootstrapped. Key files:
 ## Active Feature
 
 <!-- SPECKIT START -->
-**005-chore-groups** (branch: `005-chore-groups`) — planning complete (2026-05-08)
-- Plan: `specs/005-chore-groups/plan.md`
-- Spec: `specs/005-chore-groups/spec.md`
-- Data model: `specs/005-chore-groups/data-model.md`
-- API contract: `specs/005-chore-groups/contracts/api.md`
-- Quickstart: `specs/005-chore-groups/quickstart.md`
-- Research: `specs/005-chore-groups/research.md`
+**006-group-sharing** (branch: `006-group-sharing`) — planning complete (2026-05-09)
+- Plan: `specs/006-group-sharing/plan.md`
+- Spec: `specs/006-group-sharing/spec.md`
+- Data model: `specs/006-group-sharing/data-model.md`
+- API contract: `specs/006-group-sharing/contracts/api.md`
+- Quickstart: `specs/006-group-sharing/quickstart.md`
+- Research: `specs/006-group-sharing/research.md`
 - Next step: `/speckit-tasks`
 <!-- SPECKIT END -->

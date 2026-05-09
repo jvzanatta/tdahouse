@@ -6,6 +6,8 @@ import { UsersModule } from './users/users.module';
 import { ChoresModule } from './chores/chores.module';
 import { CompletionsModule } from './completions/completions.module';
 import { GroupsModule } from './groups/groups.module';
+import { InvitationsModule } from './invitations/invitations.module';
+import { MailModule } from './mail/mail.module';
 import { JwtAuthGuard } from './common/jwt-auth.guard';
 
 @Module({
@@ -16,6 +18,8 @@ import { JwtAuthGuard } from './common/jwt-auth.guard';
     ChoresModule,
     CompletionsModule,
     GroupsModule,
+    InvitationsModule,
+    MailModule,
   ],
   providers: [
     {

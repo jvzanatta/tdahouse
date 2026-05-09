@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from '../common/jwt.strategy';
 import { User } from '../users/user.entity';
+import { InvitationsModule } from '../invitations/invitations.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { User } from '../users/user.entity';
         },
       }),
     }),
+    InvitationsModule,
   ],
   providers: [AuthService, JwtStrategy],
   controllers: [AuthController],

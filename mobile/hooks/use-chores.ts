@@ -7,11 +7,12 @@ const choreKeys = {
   forDate: (date: string) => ['chores', date] as const,
 };
 
-export function useChoresForDate(date: string) {
+export function useChoresForDate(date: string, hasSharedGroups = false) {
   return useQuery({
     queryKey: choreKeys.forDate(date),
     queryFn: () => get<ChoreWithCompletion[]>(`/chores?date=${date}`),
     placeholderData: (prev) => prev,
+    refetchInterval: hasSharedGroups ? 5000 : false,
   });
 }
 

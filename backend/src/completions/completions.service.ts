@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ChoreCompletion } from './chore-completion.entity';
 import { Chore } from '../chores/chore.entity';
+import { UserGroup } from '../groups/user-group.entity';
 
 @Injectable()
 export class CompletionsService {
@@ -15,6 +16,8 @@ export class CompletionsService {
     private readonly completionsRepo: Repository<ChoreCompletion>,
     @InjectRepository(Chore)
     private readonly choresRepo: Repository<Chore>,
+    @InjectRepository(UserGroup)
+    private readonly userGroupRepo: Repository<UserGroup>,
   ) {}
 
   async upsert(
@@ -25,7 +28,15 @@ export class CompletionsService {
   ): Promise<ChoreCompletion> {
     const chore = await this.choresRepo.findOne({ where: { id: choreId } });
     if (!chore) throw new NotFoundException('Chore not found');
-    if (chore.userId !== userId) throw new ForbiddenException();
+
+    if (chore.groupId) {
+      const membership = await this.userGroupRepo.findOne({
+        where: { userId, groupId: chore.groupId },
+      });
+      if (!membership) throw new ForbiddenException();
+    } else if (chore.userId !== userId) {
+      throw new ForbiddenException();
+    }
 
     const existing = await this.completionsRepo.findOne({
       where: { choreId, date },

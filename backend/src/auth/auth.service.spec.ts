@@ -5,6 +5,7 @@ import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 import { User, SortPreference } from '../users/user.entity';
+import { InvitationsService } from '../invitations/invitations.service';
 
 const mockUser: User = {
   id: 'user-1',
@@ -26,6 +27,9 @@ describe('AuthService', () => {
     save: jest.fn(),
   };
   const jwtService = { sign: jest.fn().mockReturnValue('mock-token') };
+  const invitationsService = {
+    autoAcceptForEmail: jest.fn().mockResolvedValue(undefined),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -34,6 +38,7 @@ describe('AuthService', () => {
         AuthService,
         { provide: getRepositoryToken(User), useValue: usersRepo },
         { provide: JwtService, useValue: jwtService },
+        { provide: InvitationsService, useValue: invitationsService },
       ],
     }).compile();
     service = module.get<AuthService>(AuthService);

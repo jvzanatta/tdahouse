@@ -69,7 +69,12 @@ export class ChoresService {
 
     const chores = await this.choresRepo
       .createQueryBuilder('chore')
-      .where('chore.userId = :userId', { userId })
+      .where(
+        '(chore.userId = :userId AND chore.groupId IS NULL)' +
+          ' OR (chore.groupId IS NOT NULL AND chore.groupId IN' +
+          ' (SELECT ug."groupId" FROM user_group ug WHERE ug."userId" = :userId))',
+        { userId },
+      )
       .andWhere(':weekday = ANY(chore.recurringDays)', { weekday })
       .orderBy(
         sortPreference === SortPreference.ALPHABETICAL

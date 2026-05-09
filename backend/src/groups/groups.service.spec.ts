@@ -2,24 +2,38 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import { GroupsService } from './groups.service';
 import { Group } from './group.entity';
+import { UserGroup, GroupRole } from './user-group.entity';
 
 const userId = 'user-1';
 const groupId = 'group-1';
 
 const makeGroup = (overrides: Partial<Group> = {}): Group => ({
   id: groupId,
-  userId,
+  creatorId: userId,
   name: 'Casa',
   displayOrder: 0,
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date(),
-  user: {} as never,
+  creator: {} as never,
   chores: [],
+  memberships: [],
+  ...overrides,
+});
+
+const makeUserGroup = (overrides: Partial<UserGroup> = {}): UserGroup => ({
+  id: 'ug-1',
+  userId,
+  groupId,
+  role: GroupRole.OWNER,
+  joinedAt: new Date(),
+  user: { email: 'owner@example.com' } as never,
+  group: makeGroup(),
   ...overrides,
 });
 
@@ -35,47 +49,61 @@ describe('GroupsService', () => {
     createQueryBuilder: jest.fn(),
   };
 
+  const userGroupRepo = {
+    find: jest.fn(),
+    findOne: jest.fn(),
+    create: jest.fn(),
+    save: jest.fn(),
+    remove: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GroupsService,
         { provide: getRepositoryToken(Group), useValue: groupsRepo },
+        { provide: getRepositoryToken(UserGroup), useValue: userGroupRepo },
       ],
     }).compile();
     service = module.get<GroupsService>(GroupsService);
   });
 
   describe('findAll', () => {
-    it('returns groups ordered by displayOrder', async () => {
-      const groups = [makeGroup({ displayOrder: 0 }), makeGroup({ id: 'g2', displayOrder: 1, name: 'Trabalho' })];
-      groupsRepo.find.mockResolvedValue(groups);
+    it('returns groups via user_group JOIN, ordered by displayOrder', async () => {
+      const memberships = [
+        makeUserGroup({ group: makeGroup({ displayOrder: 1, name: 'Trabalho' }) }),
+        makeUserGroup({ group: makeGroup({ displayOrder: 0 }) }),
+      ];
+      userGroupRepo.find.mockResolvedValue(memberships);
+
       const result = await service.findAll(userId);
-      expect(result).toHaveLength(2);
-      expect(groupsRepo.find).toHaveBeenCalledWith({
-        where: { userId },
-        order: { displayOrder: 'ASC' },
-      });
+
+      expect(result[0].displayOrder).toBe(0);
+      expect(result[1].displayOrder).toBe(1);
+      expect(userGroupRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId } }),
+      );
     });
 
     it('returns empty array when user has no groups', async () => {
-      groupsRepo.find.mockResolvedValue([]);
+      userGroupRepo.find.mockResolvedValue([]);
       const result = await service.findAll(userId);
       expect(result).toEqual([]);
     });
   });
 
-  describe('findOneByUser', () => {
-    it('returns the group if owned by user', async () => {
-      groupsRepo.findOne.mockResolvedValue(makeGroup());
-      const result = await service.findOneByUser(userId, groupId);
-      expect(result).not.toBeNull();
+  describe('assertMember', () => {
+    it('resolves when caller is a member', async () => {
+      userGroupRepo.findOne.mockResolvedValue(makeUserGroup());
+      await expect(service.assertMember(userId, groupId)).resolves.toBeUndefined();
     });
 
-    it('returns null if not found', async () => {
-      groupsRepo.findOne.mockResolvedValue(null);
-      const result = await service.findOneByUser(userId, 'bad-id');
-      expect(result).toBeNull();
+    it('throws ForbiddenException when caller is not a member', async () => {
+      userGroupRepo.findOne.mockResolvedValue(null);
+      await expect(service.assertMember(userId, groupId)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 
@@ -86,26 +114,37 @@ describe('GroupsService', () => {
       getRawOne: jest.fn().mockResolvedValue({ max }),
     });
 
-    it('creates group with displayOrder 0 for first group', async () => {
+    it('creates group and inserts owner user_group row', async () => {
+      userGroupRepo.find.mockResolvedValue([]);
       groupsRepo.createQueryBuilder.mockReturnValue(buildMaxQb(null));
       const group = makeGroup();
       groupsRepo.create.mockReturnValue(group);
       groupsRepo.save.mockResolvedValue(group);
+      const ugRow = makeUserGroup();
+      userGroupRepo.create.mockReturnValue(ugRow);
+      userGroupRepo.save.mockResolvedValue(ugRow);
+
       const result = await service.create(userId, { name: 'Casa' });
-      expect(groupsRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ displayOrder: 0 }),
-      );
+
       expect(result.name).toBe('Casa');
+      expect(userGroupRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ role: GroupRole.OWNER }),
+      );
     });
 
-    it('assigns displayOrder as MAX + 1', async () => {
-      groupsRepo.createQueryBuilder.mockReturnValue(buildMaxQb(2));
-      const group = makeGroup({ displayOrder: 3 });
+    it('uses creatorId (not userId) when creating group', async () => {
+      userGroupRepo.find.mockResolvedValue([]);
+      groupsRepo.createQueryBuilder.mockReturnValue(buildMaxQb(null));
+      const group = makeGroup();
       groupsRepo.create.mockReturnValue(group);
       groupsRepo.save.mockResolvedValue(group);
-      await service.create(userId, { name: 'Familia' });
+      userGroupRepo.create.mockReturnValue(makeUserGroup());
+      userGroupRepo.save.mockResolvedValue({});
+
+      await service.create(userId, { name: 'Casa' });
+
       expect(groupsRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ displayOrder: 3 }),
+        expect.objectContaining({ creatorId: userId }),
       );
     });
 
@@ -116,6 +155,7 @@ describe('GroupsService', () => {
     });
 
     it('throws ConflictException on duplicate name (DB 23505)', async () => {
+      userGroupRepo.find.mockResolvedValue([]);
       groupsRepo.createQueryBuilder.mockReturnValue(buildMaxQb(0));
       groupsRepo.create.mockReturnValue(makeGroup());
       const dbError = new QueryFailedError('', [], new Error());
@@ -166,6 +206,52 @@ describe('GroupsService', () => {
       groupsRepo.findOne.mockResolvedValue(null);
       await expect(service.remove(userId, groupId)).rejects.toThrow(
         NotFoundException,
+      );
+    });
+  });
+
+  describe('getMembers', () => {
+    it('returns formatted member list with display names', async () => {
+      userGroupRepo.findOne.mockResolvedValue(makeUserGroup());
+      userGroupRepo.find.mockResolvedValue([
+        makeUserGroup({ user: { email: 'owner@example.com' } as never }),
+      ]);
+
+      const result = await service.getMembers(userId, groupId);
+
+      expect(result[0].displayName).toBe('owner');
+      expect(result[0].role).toBe(GroupRole.OWNER);
+    });
+
+    it('throws ForbiddenException when caller is not a member', async () => {
+      userGroupRepo.findOne.mockResolvedValue(null);
+      await expect(service.getMembers('other', groupId)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+  });
+
+  describe('leaveGroup', () => {
+    it('removes membership for non-owner member', async () => {
+      userGroupRepo.findOne.mockResolvedValue(
+        makeUserGroup({ role: GroupRole.MEMBER }),
+      );
+      userGroupRepo.remove.mockResolvedValue(undefined);
+      await expect(service.leaveGroup(userId, groupId)).resolves.toBeUndefined();
+      expect(userGroupRepo.remove).toHaveBeenCalled();
+    });
+
+    it('throws ForbiddenException when owner tries to leave', async () => {
+      userGroupRepo.findOne.mockResolvedValue(makeUserGroup({ role: GroupRole.OWNER }));
+      await expect(service.leaveGroup(userId, groupId)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('throws ForbiddenException when not a member', async () => {
+      userGroupRepo.findOne.mockResolvedValue(null);
+      await expect(service.leaveGroup(userId, groupId)).rejects.toThrow(
+        ForbiddenException,
       );
     });
   });

@@ -126,6 +126,22 @@ describe('ChoresService', () => {
       );
       expect(result[0].completedOnDate).toBe(false);
     });
+
+    it('includes group chores for groups the user belongs to', async () => {
+      const groupChore = makeChore({ userId: 'other-user', groupId });
+      const qb = buildQb([groupChore]);
+      choresRepo.createQueryBuilder.mockReturnValue(qb);
+      completionsRepo.createQueryBuilder.mockReturnValue(buildCompQb([]));
+      const result = await service.findForDate(
+        userId,
+        '2026-05-04',
+        SortPreference.CREATION_ORDER,
+      );
+      expect(result).toHaveLength(1);
+      expect(result[0].groupId).toBe(groupId);
+      const whereCall = qb.where.mock.calls[0][0] as string;
+      expect(whereCall).toContain('user_group');
+    });
   });
 
   describe('create', () => {

@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
+import { useRouter } from 'expo-router';
 import {
   Colors,
   FontSize,
@@ -34,6 +35,7 @@ export function GroupHeader({
   onToggle,
 }: Props) {
   const swipeableRef = useRef<Swipeable>(null);
+  const router = useRouter();
   const { mutate: updateGroup } = useUpdateGroup();
   const { mutate: deleteGroup } = useDeleteGroup();
 
@@ -76,8 +78,16 @@ export function GroupHeader({
     );
   };
 
+  const handleInvite = () => {
+    closeSwipeable();
+    router.push(`/group/${groupId}/invite`);
+  };
+
   const renderRightActions = () => (
     <View style={styles.actions}>
+      <TouchableOpacity style={styles.inviteAction} onPress={handleInvite}>
+        <Text style={styles.actionText}>Invite</Text>
+      </TouchableOpacity>
       <TouchableOpacity style={styles.renameAction} onPress={handleRename}>
         <Text style={styles.actionText}>Rename</Text>
       </TouchableOpacity>
@@ -198,6 +208,13 @@ const styles = StyleSheet.create({
     marginRight: Spacing.sm,
     borderRadius: Radius.md,
     overflow: 'hidden',
+  },
+  inviteAction: {
+    backgroundColor: Colors.skyBlue,
+    paddingHorizontal: Spacing.sm,
+    height: TouchTarget.minHeight,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   renameAction: {
     backgroundColor: Colors.primary,
