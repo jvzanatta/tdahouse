@@ -14,10 +14,10 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isLoading) return;
-    const inAuthGroup = segments[0] === 'login';
-    if (!user && !inAuthGroup) {
+    const inPublicRoute = segments[0] === 'login' || segments[0] === 'signup';
+    if (!user && !inPublicRoute) {
       router.replace('/login');
-    } else if (user && inAuthGroup) {
+    } else if (user && inPublicRoute) {
       router.replace('/(tabs)');
     }
   }, [user, isLoading, segments, router]);
@@ -33,6 +33,7 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="signup" options={{ headerShown: false }} />
           <Stack.Screen name="chore/create" options={{ title: 'New Chore', headerBackTitle: 'Back' }} />
           <Stack.Screen name="chore/[id]/edit" options={{ title: 'Edit Chore', headerBackTitle: 'Back' }} />
         </Stack>

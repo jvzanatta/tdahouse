@@ -1,15 +1,29 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { User } from '../users/user.entity';
+import dotenv from 'dotenv';
 import { Chore } from '../chores/chore.entity';
 import { ChoreCompletion } from '../completions/chore-completion.entity';
+import { User } from '../users/user.entity';
+
+dotenv.config();
+
+console.log('Initializing database connection...');
+console.log(
+  process.env['DATABASE_URL'],
+  process.env['DATABASE_USER'],
+  process.env['DATABASE_PASSWORD'],
+);
 
 @Module({
   imports: [
     TypeOrmModule.forRootAsync({
       useFactory: () => ({
         type: 'postgres',
-        url: process.env['DATABASE_URL'],
+        username: process.env['DATABASE_USER'] ?? 'postgres',
+        password: process.env['DATABASE_PASSWORD'] ?? 'postgres',
+        host: process.env['DATABASE_HOST'] ?? 'localhost',
+        port: parseInt(process.env['DATABASE_PORT'] ?? '5432', 10),
+        database: process.env['DATABASE_NAME'] ?? 'tdahouse',
         entities: [User, Chore, ChoreCompletion],
         synchronize: false,
         migrationsRun: true,

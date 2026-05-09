@@ -9,17 +9,48 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
-import { Colors, FontSize, FontWeight, Radius, Shadows, Spacing, TouchTarget } from '../constants/theme';
-import { useLogin } from '../hooks/use-auth';
+import { useRouter } from 'expo-router';
+import {
+  Colors,
+  FontSize,
+  FontWeight,
+  Radius,
+  Shadows,
+  Spacing,
+  TouchTarget,
+} from '../constants/theme';
+import { useRegister } from '../hooks/use-auth';
 
-export default function LoginScreen() {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export default function SignupScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const { mutate: login, isPending, error } = useLogin();
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [validationError, setValidationError] = useState('');
+  const { mutate: register, isPending, error } = useRegister();
+  const router = useRouter();
 
-  const handleLogin = () => {
-    login({ email: email.trim(), password });
+  const handleSignup = () => {
+    setValidationError('');
+    if (!EMAIL_REGEX.test(email.trim())) {
+      setValidationError('Please enter a valid email address.');
+      return;
+    }
+    if (password.length < 8) {
+      setValidationError('Password must be at least 8 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setValidationError('Passwords do not match.');
+      return;
+    }
+    register({ email: email.trim(), password }, {
+      onSuccess: () => router.replace('/login'),
+    });
   };
+
+  const displayError = validationError || error?.message;
 
   return (
     <KeyboardAvoidingView
@@ -28,7 +59,7 @@ export default function LoginScreen() {
     >
       <View style={styles.inner}>
         <Text style={styles.title}>TDAHouse</Text>
-        <Text style={styles.subtitle}>Sign in to your account</Text>
+        <Text style={styles.subtitle}>Create your account</Text>
 
         <TextInput
           style={styles.input}
@@ -47,24 +78,41 @@ export default function LoginScreen() {
           value={password}
           onChangeText={setPassword}
           secureTextEntry
-          autoComplete="password"
+          autoComplete="new-password"
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Confirm Password"
+          placeholderTextColor={Colors.textMid}
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          secureTextEntry
+          autoComplete="new-password"
         />
 
-        {error && (
-          <Text style={styles.errorText}>{error.message}</Text>
-        )}
+        {displayError ? (
+          <Text style={styles.errorText}>{displayError}</Text>
+        ) : null}
 
         <TouchableOpacity
           style={[styles.button, isPending && styles.buttonDisabled]}
-          onPress={handleLogin}
+          onPress={handleSignup}
           disabled={isPending}
           activeOpacity={0.8}
         >
           {isPending ? (
             <ActivityIndicator color={Colors.textLight} />
           ) : (
-            <Text style={styles.buttonText}>Sign In</Text>
+            <Text style={styles.buttonText}>Sign Up</Text>
           )}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.loginLinkContainer}
+          onPress={() => router.back()}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.loginLinkText}>Already have an account? Log in</Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -126,5 +174,14 @@ const styles = StyleSheet.create({
     fontSize: FontSize.body,
     fontWeight: FontWeight.bold,
     color: Colors.textDark,
+  },
+  loginLinkContainer: {
+    alignItems: 'center',
+    paddingVertical: Spacing.xs,
+  },
+  loginLinkText: {
+    fontSize: FontSize.sm,
+    color: Colors.primary,
+    textAlign: 'center',
   },
 });

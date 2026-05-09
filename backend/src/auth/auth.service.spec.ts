@@ -51,10 +51,26 @@ describe('AuthService', () => {
       });
 
       expect(usersRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ email: 'test@example.com' }),
+        expect.objectContaining({
+          email: 'test@example.com',
+          passwordHash: expect.stringMatching(/^\$2b\$/),
+        }),
       );
       expect(result.accessToken).toBe('mock-token');
       expect(result.user.email).toBe(mockUser.email);
+    });
+
+    it('does not store plain-text password', async () => {
+      usersRepo.findOne.mockResolvedValue(null);
+      usersRepo.create.mockReturnValue(mockUser);
+      usersRepo.save.mockResolvedValue(mockUser);
+
+      const plainPassword = 'password123';
+      await service.register({ email: 'test@example.com', password: plainPassword });
+
+      const createArg = usersRepo.create.mock.calls[0][0] as { passwordHash: string };
+      expect(createArg.passwordHash).not.toBe(plainPassword);
+      expect(await bcrypt.compare(plainPassword, createArg.passwordHash)).toBe(true);
     });
 
     it('throws ConflictException on duplicate email', async () => {
