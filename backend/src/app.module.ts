@@ -8,6 +8,7 @@ import { CompletionsModule } from './completions/completions.module';
 import { GroupsModule } from './groups/groups.module';
 import { InvitationsModule } from './invitations/invitations.module';
 import { MailModule } from './mail/mail.module';
+import { ReportsModule } from './reports/reports.module';
 import { JwtAuthGuard } from './common/jwt-auth.guard';
 
 @Module({
@@ -20,6 +21,7 @@ import { JwtAuthGuard } from './common/jwt-auth.guard';
     GroupsModule,
     InvitationsModule,
     MailModule,
+    ReportsModule,
   ],
   providers: [
     {

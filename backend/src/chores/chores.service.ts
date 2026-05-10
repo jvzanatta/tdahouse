@@ -1,20 +1,21 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import
+  {
+    BadRequestException,
+    ForbiddenException,
+    Injectable,
+    NotFoundException,
+  } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Chore, Weekday } from './chore.entity';
-import { ChoreCompletion } from '../completions/chore-completion.entity';
-import { SortPreference } from '../users/user.entity';
-import { GroupsService } from '../groups/groups.service';
 import type {
+  ChoreWithCompletion,
   CreateChoreDto,
   UpdateChoreDto,
-  ChoreWithCompletion,
 } from '@shared/chore';
+import { Repository } from 'typeorm';
+import { ChoreCompletion } from '../completions/chore-completion.entity';
+import { GroupsService } from '../groups/groups.service';
+import { SortPreference } from '../users/user.entity';
+import { Chore, Weekday } from './chore.entity';
 
 const WEEKDAY_MAP: Record<number, Weekday> = {
   0: Weekday.SUNDAY,
@@ -117,7 +118,9 @@ export class ChoresService {
       userId: chore.userId,
       name: chore.name,
       recurringDays: chore.recurringDays,
+
       groupId: chore.groupId,
+
       alarmTime: chore.alarmTime,
       createdAt: chore.createdAt.toISOString(),
       completedOnDate: completionMap.get(chore.id) ?? false,

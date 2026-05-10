@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "rootDir": "../",
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "resolvePackageJsonExports": true,
@@ -30,6 +31,7 @@
   "exclude": ["node_modules", "dist"],
   "include": [
     "src",
-    "../shared"
+    "../shared",
+    "../shared/types/**/*" // Explicitly include the shared files
   ]
 }
