@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post, patch, put, del } from '../services/api';
+import { alarmScheduler } from '../services/alarm-scheduler';
 import type { ChoreWithCompletion, CreateChoreDto, UpdateChoreDto } from '@shared/chore';
 import type { UpsertCompletionDto } from '@shared/completion';
 
@@ -41,7 +42,8 @@ export function useDeleteChore() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => del<void>(`/chores/${id}`),
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
+      void alarmScheduler.cancelAllAlarmsForChore(id);
       queryClient.invalidateQueries({ queryKey: ['chores'] });
     },
   });

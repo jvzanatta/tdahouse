@@ -50,6 +50,21 @@ function validateDays(days: string[]): Weekday[] {
   return [...new Set(days)] as Weekday[];
 }
 
+const ALARM_TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function validateAlarmTime(
+  alarmTime: string | null | undefined,
+  groupId: string | null,
+): string | null | undefined {
+  if (alarmTime === undefined) return undefined;
+  if (alarmTime === null) return null;
+  if (!ALARM_TIME_REGEX.test(alarmTime))
+    throw new BadRequestException('alarmTime must be in HH:MM 24-hour format');
+  if (groupId !== null)
+    throw new BadRequestException('Alarm is not supported for group chores');
+  return alarmTime;
+}
+
 @Injectable()
 export class ChoresService {
   constructor(
@@ -103,6 +118,7 @@ export class ChoresService {
       name: chore.name,
       recurringDays: chore.recurringDays,
       groupId: chore.groupId,
+      alarmTime: chore.alarmTime,
       createdAt: chore.createdAt.toISOString(),
       completedOnDate: completionMap.get(chore.id) ?? false,
     }));
@@ -112,7 +128,14 @@ export class ChoresService {
     const name = validateName(dto.name);
     const recurringDays = validateDays(dto.recurringDays);
     const groupId = await this.resolveGroupId(userId, dto.groupId);
-    const chore = this.choresRepo.create({ userId, name, recurringDays, groupId });
+    const alarmTime = validateAlarmTime(dto.alarmTime, groupId) ?? null;
+    const chore = this.choresRepo.create({
+      userId,
+      name,
+      recurringDays,
+      groupId,
+      alarmTime,
+    });
     return this.choresRepo.save(chore);
   }
 
@@ -127,6 +150,15 @@ export class ChoresService {
       chore.recurringDays = validateDays(dto.recurringDays);
     if (dto.groupId !== undefined)
       chore.groupId = await this.resolveGroupId(userId, dto.groupId);
+
+    const effectiveGroupId = chore.groupId;
+    if (dto.groupId !== undefined && dto.groupId !== null) {
+      chore.alarmTime = null;
+    } else {
+      const validatedAlarm = validateAlarmTime(dto.alarmTime, effectiveGroupId);
+      if (validatedAlarm !== undefined) chore.alarmTime = validatedAlarm;
+    }
+
     return this.choresRepo.save(chore);
   }
 

@@ -45,6 +45,9 @@ export class Chore {
   @Column({ nullable: true, type: 'uuid' })
   groupId!: string | null;
 
+  @Column({ nullable: true, type: 'varchar', length: 5, name: 'alarm_time' })
+  alarmTime!: string | null;
+
   @ManyToOne(() => User, (user) => user.chores, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' })
   user!: User;

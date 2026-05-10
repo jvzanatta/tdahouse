@@ -1,7 +1,9 @@
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors, FontSize, FontWeight, Radius, Shadows, Spacing, TouchTarget } from '../../constants/theme';
 import { useToggleCompletion, useDeleteChore } from '../../hooks/use-chores';
+import { alarmScheduler } from '../../services/alarm-scheduler';
 import type { ChoreWithCompletion } from '@shared/chore';
 
 interface Props {
@@ -47,7 +49,12 @@ export function ChoreRow({ chore, date }: Props) {
       {/* Checkbox */}
       <TouchableOpacity
         style={[styles.checkbox, chore.completedOnDate && styles.checkboxDone]}
-        onPress={() => toggle.mutate({ completed: !chore.completedOnDate })}
+        onPress={() => {
+          if (!chore.completedOnDate && chore.alarmTime) {
+            void alarmScheduler.cancelAlarmForDate(chore.id, date);
+          }
+          toggle.mutate({ completed: !chore.completedOnDate });
+        }}
         accessibilityLabel={chore.completedOnDate ? 'Mark undone' : 'Mark done'}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
@@ -61,6 +68,16 @@ export function ChoreRow({ chore, date }: Props) {
       >
         {chore.name}
       </Text>
+
+      {/* Alarm indicator */}
+      {chore.alarmTime && !chore.completedOnDate && (
+        <Ionicons
+          name="alarm-outline"
+          size={16}
+          color={Colors.textMid}
+          style={styles.alarmIcon}
+        />
+      )}
     </TouchableOpacity>
   );
 }
@@ -114,5 +131,8 @@ const styles = StyleSheet.create({
   nameDone: {
     textDecorationLine: 'line-through',
     color: Colors.textMid,
+  },
+  alarmIcon: {
+    marginRight: Spacing.sm,
   },
 });

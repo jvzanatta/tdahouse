@@ -6,6 +6,7 @@ import { DayNavigator } from '../../components/chores/day-navigator';
 import { ChoreList } from '../../components/chores/chore-list';
 import { SkeletonRow } from '../../components/chores/skeleton-row';
 import { useChoresForDate } from '../../hooks/use-chores';
+import { useAlarmScheduler } from '../../hooks/use-alarm-scheduler';
 
 function todayStr(): string {
   return new Date().toISOString().slice(0, 10);
@@ -15,6 +16,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const [date, setDate] = useState(todayStr());
   const { data: chores = [], isError, isLoading } = useChoresForDate(date);
+  useAlarmScheduler(chores);
 
   return (
     <View style={styles.container}>

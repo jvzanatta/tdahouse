@@ -21,6 +21,7 @@ const makeChore = (overrides: Partial<Chore> = {}): Chore => ({
   name: 'Laundry',
   recurringDays: [Weekday.MONDAY, Weekday.THURSDAY],
   groupId: null,
+  alarmTime: null,
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date(),
   user: {} as never,
@@ -127,6 +128,18 @@ describe('ChoresService', () => {
       expect(result[0].completedOnDate).toBe(false);
     });
 
+    it('returns alarmTime in ChoreWithCompletion objects', async () => {
+      const chore = makeChore({ alarmTime: '09:00' });
+      choresRepo.createQueryBuilder.mockReturnValue(buildQb([chore]));
+      completionsRepo.createQueryBuilder.mockReturnValue(buildCompQb([]));
+      const result = await service.findForDate(
+        userId,
+        '2026-05-04',
+        SortPreference.CREATION_ORDER,
+      );
+      expect(result[0].alarmTime).toBe('09:00');
+    });
+
     it('includes group chores for groups the user belongs to', async () => {
       const groupChore = makeChore({ userId: 'other-user', groupId });
       const qb = buildQb([groupChore]);
@@ -206,6 +219,40 @@ describe('ChoresService', () => {
         }),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('saves valid alarmTime on personal chore', async () => {
+      const chore = makeChore({ alarmTime: '07:30' });
+      choresRepo.create.mockReturnValue(chore);
+      choresRepo.save.mockResolvedValue(chore);
+      const result = await service.create(userId, {
+        name: 'Laundry',
+        recurringDays: ['MONDAY'],
+        alarmTime: '07:30',
+      });
+      expect(result.alarmTime).toBe('07:30');
+    });
+
+    it('throws BadRequestException for invalid alarmTime format', async () => {
+      await expect(
+        service.create(userId, {
+          name: 'Laundry',
+          recurringDays: ['MONDAY'],
+          alarmTime: '25:00',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws BadRequestException for non-null alarmTime on group chore', async () => {
+      groupsService.findOneByUser.mockResolvedValue({ id: groupId });
+      await expect(
+        service.create(userId, {
+          name: 'Laundry',
+          recurringDays: ['MONDAY'],
+          groupId,
+          alarmTime: '07:30',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('update', () => {
@@ -255,6 +302,15 @@ describe('ChoresService', () => {
       await expect(
         service.update(userId, choreId, { recurringDays: [] }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('forces alarmTime to null when groupId changes from null to non-null', async () => {
+      const chore = makeChore({ alarmTime: '08:00' });
+      choresRepo.findOne.mockResolvedValue(chore);
+      groupsService.findOneByUser.mockResolvedValue({ id: groupId });
+      choresRepo.save.mockImplementation((c: Chore) => Promise.resolve(c));
+      const result = await service.update(userId, choreId, { groupId });
+      expect(result.alarmTime).toBeNull();
     });
   });
 

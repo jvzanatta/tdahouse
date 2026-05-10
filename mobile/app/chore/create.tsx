@@ -1,20 +1,25 @@
 import { useState } from 'react';
 import {
+  Linking,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
   View,
   ActivityIndicator,
 } from 'react-native';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useRouter } from 'expo-router';
 import {
   Colors, FontSize, FontWeight, Radius, Shadows, Spacing, TouchTarget,
 } from '../../constants/theme';
 import { useCreateChore } from '../../hooks/use-chores';
 import { useGroups } from '../../hooks/use-groups';
+import { alarmScheduler } from '../../services/alarm-scheduler';
 import type { Weekday } from '@shared/chore';
 
 const WEEKDAYS: { key: Weekday; label: string }[] = [
@@ -27,6 +32,12 @@ const WEEKDAYS: { key: Weekday; label: string }[] = [
   { key: 'SUNDAY', label: 'Sun' },
 ];
 
+function formatTime(date: Date): string {
+  const h = String(date.getHours()).padStart(2, '0');
+  const m = String(date.getMinutes()).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
 export default function CreateChoreScreen() {
   const router = useRouter();
   const [name, setName] = useState('');
@@ -35,11 +46,33 @@ export default function CreateChoreScreen() {
   const [nameError, setNameError] = useState('');
   const [daysError, setDaysError] = useState('');
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [alarmEnabled, setAlarmEnabled] = useState(false);
+  const [alarmDate, setAlarmDate] = useState<Date>(() => {
+    const d = new Date();
+    d.setMinutes(0, 0, 0);
+    return d;
+  });
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const { mutate: createChore, isPending } = useCreateChore();
   const { data: groups = [] } = useGroups();
 
   const selectedGroupName =
     groupId ? (groups.find((g) => g.id === groupId)?.name ?? 'Personal') : 'Personal';
+
+  const handleAlarmToggle = async (value: boolean) => {
+    if (!value) {
+      setAlarmEnabled(false);
+      setPermissionDenied(false);
+      return;
+    }
+    const granted = await alarmScheduler.requestPermissionIfNeeded();
+    if (!granted) {
+      setPermissionDenied(true);
+      return;
+    }
+    setPermissionDenied(false);
+    setAlarmEnabled(true);
+  };
 
   const toggleDay = (day: Weekday) => {
     setDaysError('');
@@ -64,9 +97,15 @@ export default function CreateChoreScreen() {
     }
     if (!valid) return;
 
+    const alarmTime = alarmEnabled && groupId === null ? formatTime(alarmDate) : null;
     createChore(
-      { name: name.trim(), recurringDays: selectedDays, groupId },
-      { onSuccess: () => router.back() },
+      { name: name.trim(), recurringDays: selectedDays, groupId, alarmTime },
+      {
+        onSuccess: (saved) => {
+          void alarmScheduler.scheduleAlarmsForChore(saved);
+          router.back();
+        },
+      },
     );
   };
 
@@ -98,6 +137,38 @@ export default function CreateChoreScreen() {
         <Text style={styles.pickerBtnText}>{selectedGroupName}</Text>
         <Text style={styles.pickerChevron}>›</Text>
       </TouchableOpacity>
+
+      {groupId === null && (
+        <View>
+          <View style={styles.alarmRow}>
+            <Text style={styles.label}>Alarm</Text>
+            <Switch
+              value={alarmEnabled}
+              onValueChange={(v) => { void handleAlarmToggle(v); }}
+              trackColor={{ true: Colors.primary }}
+              thumbColor={Colors.textLight}
+            />
+          </View>
+          {permissionDenied && (
+            <View style={styles.permissionBanner}>
+              <Text style={styles.permissionText}>
+                Notification permission is required for alarms.{' '}
+              </Text>
+              <TouchableOpacity onPress={() => { void Linking.openSettings(); }}>
+                <Text style={styles.permissionLink}>Open Settings</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+          {alarmEnabled && (
+            <DateTimePicker
+              value={alarmDate}
+              mode="time"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={(_e: DateTimePickerEvent, d?: Date) => { if (d) setAlarmDate(d); }}
+            />
+          )}
+        </View>
+      )}
 
       <Text style={styles.label}>Recurring days</Text>
       <View style={styles.daysGrid}>
@@ -145,7 +216,7 @@ export default function CreateChoreScreen() {
             <Text style={styles.modalTitle}>Select Group</Text>
             <TouchableOpacity
               style={[styles.groupOption, groupId === null && styles.groupOptionSelected]}
-              onPress={() => { setGroupId(null); setPickerVisible(false); }}
+              onPress={() => { setGroupId(null); setPickerVisible(false); setPermissionDenied(false); }}
             >
               <Text style={styles.groupOptionText}>Personal</Text>
             </TouchableOpacity>
@@ -153,7 +224,7 @@ export default function CreateChoreScreen() {
               <TouchableOpacity
                 key={g.id}
                 style={[styles.groupOption, groupId === g.id && styles.groupOptionSelected]}
-                onPress={() => { setGroupId(g.id); setPickerVisible(false); }}
+                onPress={() => { setGroupId(g.id); setAlarmEnabled(false); setPermissionDenied(false); setPickerVisible(false); }}
               >
                 <Text style={styles.groupOptionText}>{g.name}</Text>
               </TouchableOpacity>
@@ -262,4 +333,21 @@ const styles = StyleSheet.create({
   },
   groupOptionSelected: { backgroundColor: Colors.primaryBG },
   groupOptionText: { fontSize: FontSize.body, color: Colors.textDark },
+  alarmRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  permissionBanner: {
+    backgroundColor: Colors.cream,
+    borderRadius: Radius.md,
+    padding: Spacing.sm,
+    marginBottom: Spacing.xs,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  permissionText: { fontSize: FontSize.sm, color: Colors.textMid },
+  permissionLink: { fontSize: FontSize.sm, color: Colors.primary, fontWeight: FontWeight.bold },
 });
