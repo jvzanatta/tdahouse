@@ -6,7 +6,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Swipeable } from 'react-native-gesture-handler';
+import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { type SharedValue } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import {
   Colors,
@@ -34,7 +35,7 @@ export function GroupHeader({
   collapsed = false,
   onToggle,
 }: Props) {
-  const swipeableRef = useRef<Swipeable>(null);
+  const swipeableRef = useRef<SwipeableMethods>(null);
   const router = useRouter();
   const { mutate: updateGroup } = useUpdateGroup();
   const { mutate: deleteGroup } = useDeleteGroup();
@@ -83,7 +84,7 @@ export function GroupHeader({
     router.push(`/group/${groupId}/invite`);
   };
 
-  const renderRightActions = () => (
+  const renderRightActions = (_progress: SharedValue<number>, _translation: SharedValue<number>) => (
     <View style={styles.actions}>
       <TouchableOpacity style={styles.inviteAction} onPress={handleInvite}>
         <Text style={styles.actionText}>Invite</Text>
@@ -98,7 +99,7 @@ export function GroupHeader({
   );
 
   return (
-    <Swipeable
+    <ReanimatedSwipeable
       ref={swipeableRef}
       renderRightActions={renderRightActions}
       overshootRight={false}
@@ -122,7 +123,7 @@ export function GroupHeader({
         </View>
         <Text style={styles.chevron}>{collapsed ? '›' : '⌄'}</Text>
       </TouchableOpacity>
-    </Swipeable>
+    </ReanimatedSwipeable>
   );
 }
 

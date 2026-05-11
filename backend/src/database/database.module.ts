@@ -3,8 +3,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import dotenv from 'dotenv';
 import { Chore } from '../chores/chore.entity';
 import { ChoreCompletion } from '../completions/chore-completion.entity';
-import { User } from '../users/user.entity';
 import { Group } from '../groups/group.entity';
+import { User } from '../users/user.entity';
 
 dotenv.config();
 
@@ -29,6 +29,7 @@ console.log(
         synchronize: false,
         migrationsRun: true,
         migrations: [__dirname + '/../migrations/*.js'],
+        autoLoadEntities: true,
       }),
     }),
   ],

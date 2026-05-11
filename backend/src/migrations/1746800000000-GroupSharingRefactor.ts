@@ -39,10 +39,17 @@ export class GroupSharingRefactor1746800000000 implements MigrationInterface {
     `);
 
     // 6. Recreate unique constraint on (creatorId, name)
-    await queryRunner.query(`
-      ALTER TABLE "groups"
-        DROP CONSTRAINT "UQ_group_user_name"
-    `);
+    // try {
+    //   await queryRunner.query(`
+    //   ALTER TABLE "groups"
+    //     DROP CONSTRAINT "UQ_group_user_name"
+    // `);
+    // } catch (error) {
+    //   console.warn(
+    //     'Expected error dropping old unique constraint (if it exists):',
+    //     error,
+    //   );
+    // }
     await queryRunner.query(`
       ALTER TABLE "groups"
         ADD CONSTRAINT "UQ_group_creator_name" UNIQUE ("creatorId", "name")
@@ -120,29 +127,47 @@ export class GroupSharingRefactor1746800000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`ALTER TABLE "group_invitations" DROP CONSTRAINT "FK_group_invitations_invitedByUserId"`);
-    await queryRunner.query(`ALTER TABLE "group_invitations" DROP CONSTRAINT "FK_group_invitations_groupId"`);
+    await queryRunner.query(
+      `ALTER TABLE "group_invitations" DROP CONSTRAINT "FK_group_invitations_invitedByUserId"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "group_invitations" DROP CONSTRAINT "FK_group_invitations_groupId"`,
+    );
     await queryRunner.query(`DROP INDEX "IDX_group_invitations_email_status"`);
     await queryRunner.query(`DROP TABLE "group_invitations"`);
     await queryRunner.query(`DROP TYPE "group_invitations_status_enum"`);
 
-    await queryRunner.query(`ALTER TABLE "user_group" DROP CONSTRAINT "FK_user_group_groupId"`);
-    await queryRunner.query(`ALTER TABLE "user_group" DROP CONSTRAINT "FK_user_group_userId"`);
+    await queryRunner.query(
+      `ALTER TABLE "user_group" DROP CONSTRAINT "FK_user_group_groupId"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "user_group" DROP CONSTRAINT "FK_user_group_userId"`,
+    );
     await queryRunner.query(`DROP INDEX "IDX_user_group_groupId"`);
     await queryRunner.query(`DROP TABLE "user_group"`);
     await queryRunner.query(`DROP TYPE "user_group_role_enum"`);
 
-    await queryRunner.query(`ALTER TABLE "groups" DROP CONSTRAINT "UQ_group_creator_name"`);
-    await queryRunner.query(`ALTER TABLE "groups" ADD COLUMN "userId" uuid NULL`);
+    await queryRunner.query(
+      `ALTER TABLE "groups" DROP CONSTRAINT "UQ_group_creator_name"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "groups" ADD COLUMN "userId" uuid NULL`,
+    );
     await queryRunner.query(`UPDATE "groups" SET "userId" = "creatorId"`);
-    await queryRunner.query(`ALTER TABLE "groups" ALTER COLUMN "userId" SET NOT NULL`);
+    await queryRunner.query(
+      `ALTER TABLE "groups" ALTER COLUMN "userId" SET NOT NULL`,
+    );
     await queryRunner.query(`
       ALTER TABLE "groups"
         ADD CONSTRAINT "FK_groups_userId"
         FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE
     `);
-    await queryRunner.query(`ALTER TABLE "groups" ADD CONSTRAINT "UQ_group_user_name" UNIQUE ("userId", "name")`);
-    await queryRunner.query(`ALTER TABLE "groups" DROP CONSTRAINT "FK_groups_creatorId"`);
+    await queryRunner.query(
+      `ALTER TABLE "groups" ADD CONSTRAINT "UQ_group_user_name" UNIQUE ("userId", "name")`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "groups" DROP CONSTRAINT "FK_groups_creatorId"`,
+    );
     await queryRunner.query(`ALTER TABLE "groups" DROP COLUMN "creatorId"`);
   }
 }

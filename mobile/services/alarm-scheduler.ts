@@ -1,15 +1,15 @@
-import * as Notifications from 'expo-notifications';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { ChoreWithCompletion } from '@shared/chore';
+import type { ChoreWithCompletion } from "@shared/chore";
+import * as Notifications from "expo-notifications";
+import { Storage } from "../helpers/storage";
 
 type Weekday =
-  | 'MONDAY'
-  | 'TUESDAY'
-  | 'WEDNESDAY'
-  | 'THURSDAY'
-  | 'FRIDAY'
-  | 'SATURDAY'
-  | 'SUNDAY';
+  | "MONDAY"
+  | "TUESDAY"
+  | "WEDNESDAY"
+  | "THURSDAY"
+  | "FRIDAY"
+  | "SATURDAY"
+  | "SUNDAY";
 
 const WEEKDAY_INDEX: Record<Weekday, number> = {
   SUNDAY: 0,
@@ -31,10 +31,7 @@ function dateString(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-function nextOccurrences(
-  recurringDays: Weekday[],
-  count: number,
-): string[] {
+function nextOccurrences(recurringDays: Weekday[], count: number): string[] {
   const results: string[] = [];
   const cursor = new Date();
   cursor.setHours(0, 0, 0, 0);
@@ -54,7 +51,7 @@ function nextOccurrences(
 }
 
 async function getChoreNotifKeys(choreId: string): Promise<string[]> {
-  const all = await AsyncStorage.getAllKeys();
+  const all = await Storage.getAllKeys();
   return all.filter((k) => k.startsWith(`alarm:${choreId}:`));
 }
 
@@ -62,9 +59,10 @@ async function cancelAndClearKeys(keys: string[]): Promise<void> {
   if (keys.length === 0) return;
   await Promise.all(
     keys.map(async (key) => {
-      const notifId = await AsyncStorage.getItem(key);
-      if (notifId) await Notifications.cancelScheduledNotificationAsync(notifId);
-      await AsyncStorage.removeItem(key);
+      const notifId = await Storage.getValue(key);
+      if (notifId)
+        await Notifications.cancelScheduledNotificationAsync(notifId);
+      await Storage.deleteValue(key);
     }),
   );
 }
@@ -72,12 +70,14 @@ async function cancelAndClearKeys(keys: string[]): Promise<void> {
 async function requestPermissionIfNeeded(): Promise<boolean> {
   const { granted, status } = await Notifications.getPermissionsAsync();
   if (granted) return true;
-  if (status === 'denied') return false;
+  if (status === "denied") return false;
   const result = await Notifications.requestPermissionsAsync();
   return result.granted;
 }
 
-async function scheduleAlarmsForChore(chore: ChoreWithCompletion): Promise<void> {
+async function scheduleAlarmsForChore(
+  chore: ChoreWithCompletion,
+): Promise<void> {
   if (!chore.alarmTime || chore.groupId !== null) return;
 
   const permitted = await requestPermissionIfNeeded();
@@ -86,7 +86,7 @@ async function scheduleAlarmsForChore(chore: ChoreWithCompletion): Promise<void>
   const existingKeys = await getChoreNotifKeys(chore.id);
   await cancelAndClearKeys(existingKeys);
 
-  const [hourStr, minuteStr] = chore.alarmTime.split(':');
+  const [hourStr, minuteStr] = chore.alarmTime.split(":");
   const hour = parseInt(hourStr, 10);
   const minute = parseInt(minuteStr, 10);
 
@@ -101,7 +101,7 @@ async function scheduleAlarmsForChore(chore: ChoreWithCompletion): Promise<void>
 
     const notifId = await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Chore Reminder',
+        title: "Chore Reminder",
         body: chore.name,
         sound: true,
       },
@@ -111,16 +111,19 @@ async function scheduleAlarmsForChore(chore: ChoreWithCompletion): Promise<void>
       },
     });
 
-    await AsyncStorage.setItem(storageKey(chore.id, dateStr), notifId);
+    await Storage.setValue(storageKey(chore.id, dateStr), notifId);
   }
 }
 
-async function cancelAlarmForDate(choreId: string, date: string): Promise<void> {
+async function cancelAlarmForDate(
+  choreId: string,
+  date: string,
+): Promise<void> {
   const key = storageKey(choreId, date);
-  const notifId = await AsyncStorage.getItem(key);
+  const notifId = await Storage.getValue(key);
   if (!notifId) return;
   await Notifications.cancelScheduledNotificationAsync(notifId);
-  await AsyncStorage.removeItem(key);
+  await Storage.deleteValue(key);
 }
 
 async function cancelAllAlarmsForChore(choreId: string): Promise<void> {
@@ -129,12 +132,12 @@ async function cancelAllAlarmsForChore(choreId: string): Promise<void> {
 }
 
 async function rescheduleAll(chores: ChoreWithCompletion[]): Promise<void> {
-  const allKeys = await AsyncStorage.getAllKeys();
-  const alarmKeys = allKeys.filter((k) => k.startsWith('alarm:'));
+  const allKeys = await Storage.getAllKeys();
+  const alarmKeys = allKeys.filter((k) => k.startsWith("alarm:"));
   const today = dateString(new Date());
 
   const staleKeys = alarmKeys.filter((k) => {
-    const datePart = k.split(':')[2];
+    const datePart = k.split(":")[2];
     return datePart !== undefined && datePart < today;
   });
   if (staleKeys.length > 0) {
