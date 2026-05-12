@@ -1,4 +1,7 @@
+import { CanActivate, ExecutionContext, INestApplication, UnauthorizedException } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
+import request from 'supertest';
 import { CompletionsController } from './completions.controller';
 import { CompletionsService } from './completions.service';
 import type { HistoryPage } from '@shared/history';
@@ -74,6 +77,37 @@ describe('CompletionsController', () => {
       mockService.getHistory.mockResolvedValue(mockHistoryPage);
       await controller.getHistory(makeReq('user-1') as never, undefined, 'abc');
       expect(mockService.getHistory).toHaveBeenCalledWith('user-1', undefined, 20);
+    });
+  });
+
+  describe('authentication guard', () => {
+    let guardedApp: INestApplication;
+
+    class BlockingGuard implements CanActivate {
+      canActivate(_ctx: ExecutionContext): never {
+        throw new UnauthorizedException();
+      }
+    }
+
+    beforeAll(async () => {
+      jest.clearAllMocks();
+      const guardedModule: TestingModule = await Test.createTestingModule({
+        controllers: [CompletionsController],
+        providers: [
+          { provide: CompletionsService, useValue: mockService },
+          { provide: APP_GUARD, useClass: BlockingGuard },
+        ],
+      }).compile();
+      guardedApp = guardedModule.createNestApplication();
+      await guardedApp.init();
+    });
+
+    afterAll(() => guardedApp.close());
+
+    it('returns 401 when no valid JWT is present', async () => {
+      await request(guardedApp.getHttpServer())
+        .get('/completions/history')
+        .expect(401);
     });
   });
 });
