@@ -7,6 +7,7 @@ import { AuthController } from './auth.controller';
 import { JwtStrategy } from '../common/jwt.strategy';
 import { User } from '../users/user.entity';
 import { InvitationsModule } from '../invitations/invitations.module';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
@@ -16,11 +17,12 @@ import { InvitationsModule } from '../invitations/invitations.module';
       useFactory: () => ({
         secret: process.env['JWT_SECRET'] ?? 'change-me',
         signOptions: {
-          expiresIn: (process.env['JWT_EXPIRY'] ?? '7d') as never,
+          expiresIn: (process.env['JWT_EXPIRY'] ?? '30d') as never,
         },
       }),
     }),
     InvitationsModule,
+    UsersModule,
   ],
   providers: [AuthService, JwtStrategy],
   controllers: [AuthController],

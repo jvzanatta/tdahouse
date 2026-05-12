@@ -1,83 +1,79 @@
-import { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Colors, FontSize, FontWeight, Radius, Shadows, Spacing, TouchTarget } from '../constants/theme';
-import { useLogin } from '../hooks/use-auth';
+import { useAppleLogin, useFacebookLogin, useGoogleLogin } from '../hooks/use-auth';
 
 export default function LoginScreen() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const { mutate: login, isPending, error } = useLogin();
-  const router = useRouter();
+  const google = useGoogleLogin();
+  const facebook = useFacebookLogin();
+  const apple = useAppleLogin();
 
-  const handleLogin = () => {
-    login({ email: email.trim(), password });
-  };
+  const isLoading = google.isPending || facebook.isPending || apple.isPending;
+  const error = google.error ?? facebook.error ?? apple.error;
+  const errorMessage = error instanceof Error ? error.message : null;
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <View style={styles.container}>
       <View style={styles.inner}>
         <Text style={styles.title}>TDAHouse</Text>
-        <Text style={styles.subtitle}>Sign in to your account</Text>
+        <Text style={styles.subtitle}>Sign in to continue</Text>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          placeholderTextColor={Colors.textMid}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          autoComplete="email"
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          placeholderTextColor={Colors.textMid}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoComplete="password"
-        />
-
-        {error && (
-          <Text style={styles.errorText}>{error.message}</Text>
-        )}
+        {errorMessage && errorMessage !== 'Cancelled' ? (
+          <Text style={styles.errorText}>{errorMessage}</Text>
+        ) : null}
 
         <TouchableOpacity
-          style={[styles.button, isPending && styles.buttonDisabled]}
-          onPress={handleLogin}
-          disabled={isPending}
+          style={[styles.button, styles.googleButton, isLoading && styles.buttonDisabled]}
+          onPress={() => google.mutate()}
+          disabled={isLoading}
           activeOpacity={0.8}
         >
-          {isPending ? (
-            <ActivityIndicator color={Colors.textLight} />
+          {google.isPending ? (
+            <ActivityIndicator color={Colors.textDark} />
           ) : (
-            <Text style={styles.buttonText}>Sign In</Text>
+            <Text style={styles.buttonText}>Continue with Google</Text>
           )}
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.signupLinkContainer}
-          onPress={() => router.push('/signup')}
-          activeOpacity={0.7}
+          style={[styles.button, styles.facebookButton, isLoading && styles.buttonDisabled]}
+          onPress={() => facebook.mutate()}
+          disabled={isLoading}
+          activeOpacity={0.8}
         >
-          <Text style={styles.signupLinkText}>{"Don't have an account? Sign up"}</Text>
+          {facebook.isPending ? (
+            <ActivityIndicator color={Colors.textLight} />
+          ) : (
+            <Text style={[styles.buttonText, styles.lightButtonText]}>
+              Continue with Facebook
+            </Text>
+          )}
         </TouchableOpacity>
+
+        {Platform.OS === 'ios' ? (
+          <TouchableOpacity
+            style={[styles.button, styles.appleButton, isLoading && styles.buttonDisabled]}
+            onPress={() => apple.mutate()}
+            disabled={isLoading}
+            activeOpacity={0.8}
+          >
+            {apple.isPending ? (
+              <ActivityIndicator color={Colors.textLight} />
+            ) : (
+              <Text style={[styles.buttonText, styles.lightButtonText]}>
+                Continue with Apple
+              </Text>
+            )}
+          </TouchableOpacity>
+        ) : null}
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -105,45 +101,38 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: Spacing.md,
   },
-  input: {
-    backgroundColor: Colors.cream,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    fontSize: FontSize.body,
-    color: Colors.textDark,
-    minHeight: TouchTarget.minHeight,
-    ...Shadows.sm,
-  },
   errorText: {
     color: Colors.error,
     fontSize: FontSize.sm,
     textAlign: 'center',
   },
   button: {
-    backgroundColor: Colors.accent,
     borderRadius: Radius.round,
     minHeight: TouchTarget.minHeight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: Spacing.sm,
-    ...Shadows.accentGlow,
   },
   buttonDisabled: {
     opacity: 0.6,
+  },
+  googleButton: {
+    backgroundColor: Colors.cream,
+    ...Shadows.sm,
+  },
+  facebookButton: {
+    backgroundColor: '#1877F2',
+    ...Shadows.md,
+  },
+  appleButton: {
+    backgroundColor: Colors.textDark,
+    ...Shadows.md,
   },
   buttonText: {
     fontSize: FontSize.body,
     fontWeight: FontWeight.bold,
     color: Colors.textDark,
   },
-  signupLinkContainer: {
-    alignItems: 'center',
-    paddingVertical: Spacing.xs,
-  },
-  signupLinkText: {
-    fontSize: FontSize.sm,
-    color: Colors.primary,
-    textAlign: 'center',
+  lightButtonText: {
+    color: Colors.textLight,
   },
 });

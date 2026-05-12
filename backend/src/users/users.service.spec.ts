@@ -2,12 +2,16 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
-import { User, SortPreference } from './user.entity';
+import { User, AuthProvider, SortPreference } from './user.entity';
 
 const mockUser: User = {
   id: 'user-1',
   email: 'test@example.com',
   passwordHash: 'hash',
+  authProvider: AuthProvider.LOCAL,
+  authProviderId: null,
+  displayName: null,
+  avatarUrl: null,
   sortPreference: SortPreference.CREATION_ORDER,
   createdAt: new Date(),
   updatedAt: new Date(),

@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToMany,
+  Index,
 } from 'typeorm';
 import { Chore } from '../chores/chore.entity';
 import { ChoreCompletion } from '../completions/chore-completion.entity';
@@ -14,6 +15,14 @@ export enum SortPreference {
   ALPHABETICAL = 'ALPHABETICAL',
 }
 
+export enum AuthProvider {
+  LOCAL = 'local',
+  GOOGLE = 'google',
+  FACEBOOK = 'facebook',
+  APPLE = 'apple',
+}
+
+@Index(['authProvider', 'authProviderId'], { unique: true, where: '"authProviderId" IS NOT NULL' })
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -22,8 +31,24 @@ export class User {
   @Column({ unique: true })
   email!: string;
 
-  @Column()
-  passwordHash!: string;
+  @Column({ nullable: true, type: 'varchar' })
+  passwordHash!: string | null;
+
+  @Column({
+    type: 'enum',
+    enum: AuthProvider,
+    default: AuthProvider.LOCAL,
+  })
+  authProvider!: AuthProvider;
+
+  @Column({ nullable: true, type: 'varchar' })
+  authProviderId!: string | null;
+
+  @Column({ nullable: true, type: 'varchar' })
+  displayName!: string | null;
+
+  @Column({ nullable: true, type: 'varchar' })
+  avatarUrl!: string | null;
 
   @Column({
     type: 'enum',

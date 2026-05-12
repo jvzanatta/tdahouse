@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User, SortPreference } from './user.entity';
-import type { UpdatePreferencesDto, UserProfile } from '@shared/user';
+import type { AuthProvider, UpdatePreferencesDto, UserProfile } from '@shared/user';
 
 @Injectable()
 export class UsersService {
@@ -24,17 +24,16 @@ export class UsersService {
     const user = await this.findById(id);
     user.sortPreference = dto.sortPreference as SortPreference;
     const saved = await this.usersRepo.save(user);
-    return {
-      id: saved.id,
-      email: saved.email,
-      sortPreference: saved.sortPreference,
-    };
+    return this.toProfile(saved);
   }
 
   toProfile(user: User): UserProfile {
     return {
       id: user.id,
       email: user.email,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
+      authProvider: user.authProvider as AuthProvider,
       sortPreference: user.sortPreference,
     };
   }

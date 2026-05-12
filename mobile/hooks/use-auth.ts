@@ -6,7 +6,12 @@ import type {
 } from "@shared/user";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Storage } from "../helpers/storage";
-import { clearToken, post, setToken } from "../services/api";
+import { clearToken, get, post, setToken } from "../services/api";
+import {
+  signInWithApple,
+  signInWithFacebook,
+  signInWithGoogle,
+} from "../services/sso";
 
 const USER_KEY = "auth_user";
 const USER_QUERY_KEY = ["currentUser"] as const;
@@ -33,16 +38,21 @@ export function useCurrentUser() {
   });
 }
 
-export function useLogin() {
+function useHandleAuthSuccess() {
   const queryClient = useQueryClient();
+  return async (data: AuthResponse) => {
+    await setToken(data.accessToken);
+    await saveUser(data.user);
+    queryClient.setQueryData(USER_QUERY_KEY, data.user);
+  };
+}
+
+export function useLogin() {
+  const handleSuccess = useHandleAuthSuccess();
   return useMutation({
     mutationFn: (dto: LoginDto) =>
       post<AuthResponse>("/auth/login", dto, false),
-    onSuccess: async (data) => {
-      await setToken(data.accessToken);
-      await saveUser(data.user);
-      queryClient.setQueryData(USER_QUERY_KEY, data.user);
-    },
+    onSuccess: handleSuccess,
   });
 }
 
@@ -50,6 +60,30 @@ export function useRegister() {
   return useMutation({
     mutationFn: (dto: RegisterDto) =>
       post<AuthResponse>("/auth/register", dto, false),
+  });
+}
+
+export function useGoogleLogin() {
+  const handleSuccess = useHandleAuthSuccess();
+  return useMutation({
+    mutationFn: signInWithGoogle,
+    onSuccess: handleSuccess,
+  });
+}
+
+export function useFacebookLogin() {
+  const handleSuccess = useHandleAuthSuccess();
+  return useMutation({
+    mutationFn: signInWithFacebook,
+    onSuccess: handleSuccess,
+  });
+}
+
+export function useAppleLogin() {
+  const handleSuccess = useHandleAuthSuccess();
+  return useMutation({
+    mutationFn: signInWithApple,
+    onSuccess: handleSuccess,
   });
 }
 
@@ -61,6 +95,22 @@ export function useLogout() {
       await clearUser();
     },
     onSuccess: () => {
+      queryClient.setQueryData(USER_QUERY_KEY, null);
+      queryClient.clear();
+    },
+  });
+}
+
+export function useValidateSession() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => get<UserProfile>("/auth/me"),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(USER_QUERY_KEY, profile);
+    },
+    onError: async () => {
+      await clearToken();
+      await clearUser();
       queryClient.setQueryData(USER_QUERY_KEY, null);
       queryClient.clear();
     },

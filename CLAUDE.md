@@ -78,10 +78,12 @@ The Expo app is already bootstrapped. Key files:
 ## Active Feature
 
 <!-- SPECKIT START -->
-**009-swipeable-replacement** (branch: `009-swipeable-replacement`) — planning complete (2026-05-11)
-- Plan: `specs/009-swipeable-replacement/plan.md`
-- Spec: `specs/009-swipeable-replacement/spec.md`
-- Research: `specs/009-swipeable-replacement/research.md`
-- Quickstart: `specs/009-swipeable-replacement/quickstart.md`
+**012-activity-history** (branch: `012-activity-history`) — planning complete (2026-05-11)
+- Plan: `specs/012-activity-history/plan.md`
+- Spec: `specs/012-activity-history/spec.md`
+- Research: `specs/012-activity-history/research.md`
+- Data Model: `specs/012-activity-history/data-model.md`
+- API Contracts: `specs/012-activity-history/contracts/api.md`
+- Quickstart: `specs/012-activity-history/quickstart.md`
 - Next step: `/speckit-tasks`
 <!-- SPECKIT END -->

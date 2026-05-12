@@ -37,6 +37,14 @@ export default function HomeScreen() {
       <DayNavigator onDateChange={setDate} />
 
       <TouchableOpacity
+        style={styles.profileButton}
+        onPress={() => router.push('/profile')}
+        accessibilityLabel="Open profile"
+      >
+        <Ionicons name="person-circle-outline" size={28} color={Colors.textMid} />
+      </TouchableOpacity>
+
+      <TouchableOpacity
         style={[styles.historyButton, isGenerating && styles.historyButtonDisabled]}
         onPress={handleHistoryPress}
         disabled={isGenerating}
@@ -74,6 +82,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surfaceBase,
     paddingTop: Spacing.xl,
+  },
+  profileButton: {
+    position: 'absolute',
+    top: Spacing.sm,
+    left: Spacing.sm,
+    width: 44,
+    height: 44,
+    borderRadius: Radius.round,
+    backgroundColor: Colors.surfaceCard,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+    ...Shadows.sm,
   },
   historyButton: {
     position: 'absolute',
